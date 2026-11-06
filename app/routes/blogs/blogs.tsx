@@ -1,9 +1,10 @@
 import type { BlogUri } from "*.mdx";
 import { Link } from "react-router";
-import { metadata as BuildingLLMMetadata } from "@/blog/building-llm.mdx";
+import { metadata as attentionExplainedMetadata } from "@/blog/attention-explained.mdx";
 import Header from "@/components/header";
 import TextBlock from "@/components/textblock";
 import Title from "@/components/title";
+import { formatDate } from "@/utils";
 
 function BlogEntry({
 	title,
@@ -25,9 +26,7 @@ function BlogEntry({
 					</div>
 				</Link>
 				<p className="text-xl italic text-swhite-45">
-					{uploadedDate.toLocaleString(undefined, {
-						dateStyle: "medium",
-					})}
+					{formatDate(uploadedDate)}
 				</p>
 			</div>
 			<p className="text-xl text-swhite-45">{description}</p>
@@ -45,13 +44,13 @@ export default function BlogEntries() {
 					subtitle="technical problems displayed creatively-ish"
 				/>
 			</TextBlock>
-			<hr className="mx-5 md:mx-[12.5%] my-5" />
+			<hr className="mx-5 md:mx-[22.5%] my-5" />
 			<TextBlock>
 				<BlogEntry
-					title={BuildingLLMMetadata.title}
-					description={BuildingLLMMetadata.description}
-					uploadedDate={BuildingLLMMetadata.date}
-					uri={BuildingLLMMetadata.uri}
+					title={attentionExplainedMetadata.title}
+					description={attentionExplainedMetadata.description}
+					uploadedDate={attentionExplainedMetadata.date}
+					uri={attentionExplainedMetadata.uri}
 				/>
 			</TextBlock>
 		</div>

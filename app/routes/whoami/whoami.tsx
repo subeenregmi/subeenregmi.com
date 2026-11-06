@@ -14,7 +14,7 @@ export default function WhoAmI() {
 	return (
 		<div className="min-h-dvh pb-safe">
 			<Header />
-			<TextBlock className="flex flex-col justify-center items-center">
+			<TextBlock className="flex flex-col justify-center items-center my-[5%]">
 				<p className="mb-2 md:mb-4">
 					hello! my name is {bolded("subeen regmi")}
 					<span className="max-sm:hidden">

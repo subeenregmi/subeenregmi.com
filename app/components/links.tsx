@@ -16,14 +16,12 @@ export interface LinksProps {
 }
 
 export function StyledLink({
-	key,
 	className,
 	url,
 	external,
 	children,
 	externalIcon,
 }: PropsWithChildren<{
-	key?: React.Key;
 	className?: string;
 	externalIcon?: boolean;
 	url: string;
@@ -31,7 +29,6 @@ export function StyledLink({
 }>) {
 	return (
 		<Link
-			key={key}
 			className={cn(
 				"text-swhite-35",
 				"underline",

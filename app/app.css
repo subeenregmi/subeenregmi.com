@@ -205,7 +205,7 @@ table {
 	display: block;
 	margin-top: 0;
 	margin-bottom: 16px;
-	width: max-content;
+	width: fit-content;
 	max-width: 100%;
 	overflow: auto;
 	background-color: var(--color-sblack);
@@ -266,7 +266,7 @@ code.hljs {
 .hljs {
 	color: var(--color-swhite-95);
 	background: var(--color-sblack);
-	border: 1px solid var(--color-swhite-45);
+	border: 1px solid var(--color-swhite-35);
 	border-radius: 10px;
 }
 

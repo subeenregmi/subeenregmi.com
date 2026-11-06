@@ -1,15 +1,16 @@
 import type { MDXComponents } from "mdx/types";
 import Marker from "@/assets/marker.svg";
+import ChapterHeading from "./chapterHeading";
 import { StyledLink } from "./links";
 
 export const markdownComponents: MDXComponents = {
-	h1: (props) => <h1 className="text-4xl font-bold my-4" {...props} />,
-	h2: (props) => <h2 className="text-3xl font-bold my-4" {...props} />,
-	h3: (props) => <h3 className="text-2xl font-bold my-4" {...props} />,
+	h1: (props) => <ChapterHeading heading="h1" props={props} />,
+	h2: (props) => <ChapterHeading heading="h2" props={props} />,
+	h3: (props) => <ChapterHeading heading="h3" props={props} />,
 	h4: (props) => <h4 className="font-bold my-4" {...props} />,
 	h5: (props) => <h5 className="font-bold my-4" {...props} />,
 	h6: (props) => <h5 className="font-bold my-4" {...props} />,
-	p: (props) => <p className="ml-2" {...props} />,
+	p: (props) => <p {...props} />,
 	strong: (props) => <strong className="font-bold" {...props} />,
 	ul: (props) => (
 		<ul

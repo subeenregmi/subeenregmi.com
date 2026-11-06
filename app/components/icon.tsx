@@ -8,18 +8,19 @@ import {
 	BiLogoTypescript,
 	BiLogoVuejs,
 } from "react-icons/bi";
-import { BsDot } from "react-icons/bs";
+import { BsDot, BsLink } from "react-icons/bs";
 import { DiGoogleCloudPlatform } from "react-icons/di";
-import { FaDocker, FaGitAlt, FaYoutube } from "react-icons/fa";
+import { FaCheck, FaDocker, FaGitAlt, FaYoutube } from "react-icons/fa";
 import {
 	FaGithub,
 	FaGolang,
+	FaLink,
 	FaLinkedinIn,
 	FaReact,
 	FaRust,
 	FaXTwitter,
 } from "react-icons/fa6";
-import { FiMapPin } from "react-icons/fi";
+import { FiCheck, FiMapPin } from "react-icons/fi";
 import { GoArrowRight } from "react-icons/go";
 import { GrMysql } from "react-icons/gr";
 import { HiOutlineExternalLink } from "react-icons/hi";
@@ -39,7 +40,7 @@ import {
 	SiRedis,
 } from "react-icons/si";
 import { TbHexagonLetterCFilled } from "react-icons/tb";
-import StickmanUrl from "@/assets/stickman.png";
+import StickmanUrl from "@/assets/stickman.svg";
 import { cn } from "@/utils";
 
 const IconVariantMap = {
@@ -78,6 +79,8 @@ const IconVariantMap = {
 	rust: FaRust,
 	arrowRight: GoArrowRight,
 	dot: BsDot,
+	link: FaLink,
+	tick: FiCheck,
 	stickman: true,
 };
 

@@ -4,6 +4,7 @@ import { twMerge } from "tailwind-merge";
 export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs));
 
 export const formatDate = (data: Date) =>
-	data.toLocaleString(undefined, {
+	data.toLocaleString("en-GB", {
 		dateStyle: "medium",
+		timeZone: "UTC",
 	});

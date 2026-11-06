@@ -1,9 +1,9 @@
 import type { BlogMetadata, BlogUri } from "*.mdx";
 import type { MDXContent } from "mdx/types";
 import { data } from "react-router";
-import BuildingLLM, {
-	metadata as BuildingLLMMetadata,
-} from "@/blog/building-llm.mdx";
+import attentionExplained, {
+	metadata as attentionExplainedMetadata,
+} from "@/blog/attention-explained.mdx";
 import Header from "@/components/header.tsx";
 import Icon from "@/components/icon.tsx";
 import { markdownComponents } from "@/components/md.tsx";
@@ -16,9 +16,9 @@ const BlogsUriMap: Record<
 	BlogUri,
 	{ content: MDXContent; metadata: BlogMetadata }
 > = {
-	"building-llm": {
-		content: BuildingLLM,
-		metadata: BuildingLLMMetadata,
+	"attention-explained": {
+		content: attentionExplained,
+		metadata: attentionExplainedMetadata,
 	},
 };
 

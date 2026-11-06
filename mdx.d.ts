@@ -1,5 +1,5 @@
 declare module "*.mdx" {
-	export type BlogUri = "building-llm";
+	export type BlogUri = "attention-explained";
 
 	export type BlogMetadata = {
 		title: string;

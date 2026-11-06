@@ -12,7 +12,7 @@ export default function Header() {
 							url: "/",
 						},
 					]}
-					className="inline-flex items-center justify-center min-h-11 min-w-11"
+					className="inline-flex items-center justify-center min-h-10 min-w-10"
 				/>
 				<nav className="flex items-center gap-2 md:gap-3 underline underline-offset-[2.5px]">
 					<Links

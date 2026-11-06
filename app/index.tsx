@@ -1,4 +1,6 @@
-import StickmanUrl from "@/assets/stickman.png";
+import handwrittenName from "@/assets/handwriting.json";
+import StickmanUrl from "@/assets/stickman.svg";
+import Handwriting from "@/components/handwriting";
 import Links from "@/components/links";
 
 export default function Home() {
@@ -11,8 +13,13 @@ export default function Home() {
 					alt="stickman figure"
 				/>
 				<div className="text-center">
-					<h1 className="text-6xl font-cursive text-sred relative z-99 top-1 -rotate-0">
-						subeen regmi
+					<h1 className="text-sred relative z-99 top-1 -mb-8 md:-mb-9">
+						<Handwriting
+							drawing={handwrittenName}
+							label="subeen regmi"
+							speed={2}
+							className="w-64 md:w-80"
+						/>
 					</h1>
 					<p className="inline-block text-xl sm:text-2xl md:text-3xl -mt-2 mr-auto mb-[4.5px] ml-auto text-swhite-80">
 						software engineer
