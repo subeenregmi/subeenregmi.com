@@ -1,7 +1,9 @@
 services:
   website:
     build:
+      target: build
       context: .
+    command: ["npm", "run", "dev"]
     ports:
       - "8001:5173"
     volumes:
