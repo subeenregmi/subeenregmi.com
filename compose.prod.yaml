@@ -2,7 +2,11 @@ services:
   website:
     build:
       context: .
-    ports:
-      - "8383:3000"
     command: ["npm", "run", "start"]
     restart: always
+    networks:
+      - website
+
+networks:
+  website:
+    external: true
