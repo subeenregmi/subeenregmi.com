@@ -16,15 +16,15 @@
     "dependencies": {
         "@biomejs/biome": "^2.5.14",
         "@mdx-js/react": "^3.1.1",
-        "@react-router/node": "^8.3.1",
-        "@react-router/serve": "^8.3.1",
+        "@react-router/node": "^8.5.5",
+        "@react-router/serve": "^8.5.5",
         "@shikijs/rehype": "^4.8.2",
         "clsx": "^2.1.1",
         "isbot": "^5.1.31",
         "react": "^19.2.7",
-        "react-dom": "^19.2.7",
+        "react-dom": "^19.3.1",
         "react-icons": "^5.5.0",
-        "react-router": "^8.3.1",
+        "react-router": "^8.5.5",
         "rehype-mathjax": "^7.1.0",
         "remark-definition-list": "^2.0.0",
         "remark-gfm": "^4.0.1",
@@ -33,7 +33,7 @@
     },
     "devDependencies": {
         "@mdx-js/rollup": "^3.1.1",
-        "@react-router/dev": "^8.3.1",
+        "@react-router/dev": "^8.5.5",
         "@tailwindcss/vite": "^4.1.13",
         "@types/mdx": "^2.0.14",
         "@types/node": "^26",
@@ -43,6 +43,6 @@
         "remark-lint-maximum-line-length": "^4.1.1",
         "tailwindcss": "^4.1.13",
         "typescript": "^7.0.2",
-        "vite": "^8.2.2"
+        "vite": "^8.4.4"
     }
 }

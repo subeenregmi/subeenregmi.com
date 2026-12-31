@@ -2,7 +2,18 @@ services:
   website:
     build:
       context: .
-    ports:
-      - "8383:3000"
     command: ["npm", "run", "start"]
     restart: always
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 200
+    networks:
+      - website
+
+networks:
+  website:
+    external: true
