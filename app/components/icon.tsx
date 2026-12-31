@@ -8,17 +8,20 @@ import {
 	BiLogoTypescript,
 	BiLogoVuejs,
 } from "react-icons/bi";
+import { BsLink } from "react-icons/bs";
 import { DiGoogleCloudPlatform } from "react-icons/di";
-import { FaDocker, FaGitAlt, FaYoutube } from "react-icons/fa";
+import { FaCheck, FaDocker, FaGitAlt, FaYoutube } from "react-icons/fa";
 import {
 	FaGithub,
 	FaGolang,
 	FaLinkedinIn,
+	FaPen,
 	FaReact,
 	FaRust,
 	FaXTwitter,
 } from "react-icons/fa6";
-import { FiMapPin } from "react-icons/fi";
+import { FiCheck, FiMapPin } from "react-icons/fi";
+import { GoArrowRight } from "react-icons/go";
 import { GrMysql } from "react-icons/gr";
 import { HiOutlineExternalLink } from "react-icons/hi";
 import {
@@ -27,17 +30,27 @@ import {
 	IoLogoPython,
 	IoSchoolOutline,
 } from "react-icons/io5";
-import { LuBinary } from "react-icons/lu";
+import { LuBinary, LuCopy, LuCopyCheck, LuDot } from "react-icons/lu";
 import {
+	SiDjango,
+	SiFastapi,
 	SiGnubash,
 	SiHaskell,
+	SiLaravel,
 	SiLua,
+	SiNextdotjs,
 	SiNixos,
+	SiNumpy,
+	SiOpencv,
+	SiPhp,
 	SiPulumi,
+	SiPytorch,
 	SiRedis,
+	SiSolidity,
+	SiSqlite,
 } from "react-icons/si";
-import { TbHexagonLetterCFilled } from "react-icons/tb";
-import StickmanUrl from "@/assets/stickman.png";
+import { TbBrandReactNative, TbHexagonLetterCFilled } from "react-icons/tb";
+import StickmanUrl from "@/assets/stickman.svg";
 import { cn } from "@/utils";
 
 const IconVariantMap = {
@@ -74,6 +87,22 @@ const IconVariantMap = {
 	mongo: BiLogoMongodb,
 	nix: SiNixos,
 	rust: FaRust,
+	php: SiPhp,
+	solidity: SiSolidity,
+	sqlite: SiSqlite,
+	nextJs: SiNextdotjs,
+	reactNative: TbBrandReactNative,
+	laravel: SiLaravel,
+	django: SiDjango,
+	fastApi: SiFastapi,
+	pyTorch: SiPytorch,
+	numPy: SiNumpy,
+	openCv: SiOpencv,
+	arrowRight: GoArrowRight,
+	tick: FiCheck,
+	pen: FaPen,
+	copy: LuCopy,
+	copied: LuCopyCheck,
 	stickman: true,
 };
 
@@ -87,7 +116,11 @@ export interface IconProps {
 export default function Icon({ variant, className }: IconProps) {
 	if (variant === "stickman") {
 		return (
-			<img src={StickmanUrl} className={cn("invert", "h-15", className)} />
+			<img
+				alt=""
+				src={StickmanUrl}
+				className={cn("dark:invert", "h-15", className)}
+			/>
 		);
 	}
 
@@ -95,6 +128,10 @@ export default function Icon({ variant, className }: IconProps) {
 	if (!IconComponent) return;
 
 	return (
-		<IconComponent className={cn("inline", className)} stroke="currentColor" />
+		<IconComponent
+			aria-hidden
+			className={cn("inline", className)}
+			stroke="currentColor"
+		/>
 	);
 }

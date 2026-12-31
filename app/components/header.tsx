@@ -1,5 +1,6 @@
 import Icon from "./icon";
 import Links from "./links";
+import ThemeToggle from "./themeToggle";
 
 export default function Header() {
 	return (
@@ -9,28 +10,13 @@ export default function Header() {
 					links={[
 						{
 							content: <Icon variant="stickman" className="h-10 md:h-15" />,
+							label: "home",
 							url: "/",
 						},
 					]}
-					className="inline-flex items-center justify-center min-h-11 min-w-11"
+					className="inline-flex items-center justify-center min-h-10 min-w-10"
 				/>
-				<nav className="flex items-center gap-2 md:gap-3 underline underline-offset-[2.5px]">
-					<Links
-						className="inline-flex items-center justify-center min-h-11 min-w-11 px-2"
-						links={[
-							{
-								content: "blogs",
-								url: "https://subeenregmi.github.io",
-								external: true,
-							},
-							{
-								content: <Icon variant="github" />,
-								url: "https://github.com/subeenregmi",
-								external: true,
-							},
-						]}
-					/>
-				</nav>
+				<ThemeToggle />
 			</div>
 		</header>
 	);

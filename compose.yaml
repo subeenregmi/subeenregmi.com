@@ -9,3 +9,4 @@ services:
     volumes:
       - ./app:/website/app
       - ./public:/website/public
+      - ./blogs:/website/blogs
