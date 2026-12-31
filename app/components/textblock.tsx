@@ -13,7 +13,7 @@ export default function TextBlock({
 		<div
 			// Percentage margins (not vw) so the gutters are measured inside the
 			// safe area rather than across the notch on a landscape phone.
-			className={cn(className, "my-2 mx-5 md:mx-[22.5%]")}
+			className={cn(className, "my-2 mx-5 md:mx-[10%] lg:mx-[22.5%]")}
 		>
 			{children}
 		</div>

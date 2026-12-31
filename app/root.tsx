@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import {
 	isRouteErrorResponse,
 	Links,
@@ -7,14 +8,19 @@ import {
 	ScrollRestoration,
 } from "react-router";
 
+import Header from "@/components/header";
+import TextBlock from "@/components/textblock";
 import type { Route } from "./+types/root";
 import "./app.css";
 
-export function loader({ request }: Route.LoaderArgs) {
-	return {
-		origin: process.env.PUBLIC_ORIGIN ?? new URL(request.url).origin,
-	};
-}
+export const meta: Route.MetaFunction = () => [
+	{ title: "subeen regmi" },
+	{
+		name: "description",
+		content:
+			"subeen regmi — software engineer based in reading, united kingdom.",
+	},
+];
 
 export const links: Route.LinksFunction = () => [
 	{ rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -32,33 +38,44 @@ export const links: Route.LinksFunction = () => [
 		rel: "stylesheet",
 	},
 	{
+		href: "https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400..700;1,400..700&display=swap",
+		rel: "stylesheet",
+	},
+	{
 		href: "https://fonts.googleapis.com/css2?family=Google+Sans+Code:ital,wght,MONO@0,300..800,1;1,300..800,1&display=swap",
 		rel: "stylesheet",
 	},
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
+	useLayoutEffect(() => window.applyTheme?.(), []);
+
 	return (
-		<html lang="en">
+		<html lang="en" suppressHydrationWarning>
 			<head>
 				<meta charSet="utf-8" />
 				<meta
 					name="viewport"
 					content="width=device-width, initial-scale=1, viewport-fit=cover"
 				/>
-				<meta name="color-scheme" content="dark" />
-				<meta name="theme-color" content="#1a1a1a" />
+				<meta name="color-scheme" content="dark light" />
 				<meta
-					name="description"
-					content="subeen regmi — software engineer based in reading, united kingdom."
+					name="theme-color"
+					content="#1a1a1a"
+					media="(prefers-color-scheme: dark)"
 				/>
+				<meta
+					name="theme-color"
+					content="#fafafa"
+					media="(prefers-color-scheme: light)"
+				/>
+				<script src="/theme.js"></script>
 				<meta name="apple-mobile-web-app-title" content="subeen regmi" />
 				<script
 					defer
 					src="https://umami.subeenregmi.com/script.js"
 					data-website-id="109b4501-7e4f-4d33-add2-8373df9c1677"
 				></script>
-				<title>subeen regmi</title>
 				<Meta />
 				<Links />
 			</head>
@@ -72,7 +89,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-	return <Outlet />;
+	return (
+		<main>
+			<Outlet />
+		</main>
+	);
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
@@ -92,16 +113,17 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 	}
 
 	return (
-		<main className="pt-safe pb-safe container mx-auto min-h-dvh">
-			<div className="p-4 pt-16">
+		<main className="pb-safe min-h-dvh">
+			<Header />
+			<TextBlock>
 				<h1 className="text-4xl md:text-5xl font-bold">{message}</h1>
-				<p className="mt-2 text-xl md:text-2xl text-swhite-80">{details}</p>
+				<p className="mt-2 text-xl md:text-2xl text-ink-soft">{details}</p>
 				{stack && (
 					<pre className="w-full mt-4 p-4 overflow-x-auto text-sm">
 						<code>{stack}</code>
 					</pre>
 				)}
-			</div>
+			</TextBlock>
 		</main>
 	);
 }

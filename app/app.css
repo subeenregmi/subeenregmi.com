@@ -9,17 +9,22 @@
 }
 
 @theme {
-	--color-sblack: hsl(0, 0%, 10%);
-	--color-swhite-95: hsl(0, 0%, 95%);
-	--color-swhite-80: hsl(0, 0%, 80%);
-	--color-swhite-45: hsl(0, 0%, 45%);
-	--color-swhite-35: hsl(0, 0%, 35%);
-	--color-swhite-28: hsl(0, 0%, 28%);
-	--color-swhite-22: hsl(0, 0%, 22%);
-	--color-swhite-18: hsl(0, 0%, 18%);
-	--color-sred: #df3844;
-	--color-sgreen: #38df7f;
+	--color-page: hsl(0, 0%, 10%);
+	--color-ink: hsl(0, 0%, 95%);
+	--color-ink-soft: hsl(0, 0%, 80%);
+	--color-ink-muted: hsl(0, 0%, 64%);
+	--color-line: hsl(0, 0%, 35%);
+	--color-surface-3: hsl(0, 0%, 28%);
+	--color-surface-2: hsl(0, 0%, 22%);
+	--color-surface-1: hsl(0, 0%, 18%);
+	--color-code: hsl(0, 0%, 14%);
+	--color-sred: #e78284;
+	--color-sgreen: #a6d189;
+	--color-sblue: #8caaee;
+	--color-spurple: #ca9ee6;
 	--font-blocks: "Inter", serif;
+	--font-heading: "Neuton", serif;
+	--font-prose: "Source Sans 3", sans-serif;
 	--font-sister: "Love Ya Like A Sister", cursive;
 	--font-cursive: "Cursive", cursive;
 	--font-cursive--font-feature-settings: "ss01";
@@ -27,23 +32,23 @@
 }
 
 @theme inline {
-	--color-sred-light: hsl(from var(--color-sred) h s 72%);
-	--color-sgreen-light: hsl(from var(--color-sgreen) h s 72%);
-	--color-spotlight-35: color-mix(
+	--color-spotlight-line: color-mix(
 		in hsl,
-		var(--color-swhite-95) calc(var(--spotlight-intensity, 0) * 100%),
-		var(--color-swhite-35)
+		var(--color-ink) calc(var(--spotlight-intensity, 0) * 100%),
+		var(--color-line)
 	);
-	--color-spotlight-45: color-mix(
+	--color-spotlight-text: color-mix(
 		in hsl,
-		var(--color-swhite-95) calc(var(--spotlight-intensity, 0) * 100%),
-		var(--color-swhite-45)
+		var(--color-ink) calc(var(--spotlight-intensity, 0) * 100%),
+		var(--color-ink-muted)
 	);
 }
 
 /* Devices without a real hover state (phones/tablets) never receive the
    hover + spotlight treatments, so they need brighter resting colours. */
 @custom-variant touch (@media (hover: none));
+
+@custom-variant dark (&:where(:root:not([data-theme="light"]) *));
 
 /* Safe area helpers for notched/rounded displays (iPhone X and newer).
    Paired with viewport-fit=cover in root.tsx. */
@@ -55,18 +60,73 @@
 	padding-bottom: env(safe-area-inset-bottom);
 }
 
+@utility morph {
+	transition: translate, scale, rotate, opacity;
+	transition-duration: 600ms;
+	transition-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+::view-transition {
+	pointer-events: none;
+}
+
+@keyframes pour-theme {
+	from {
+		mask-size: 0 0;
+		mask-position: var(--toggle-x) var(--toggle-y);
+	}
+	to {
+		mask-size: var(--pool) var(--pool);
+		mask-position: calc(var(--toggle-x) - var(--pool) / 2)
+			calc(var(--toggle-y) - var(--pool) / 2);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:root:active-view-transition-type(theme) {
+		--pool: calc(hypot(100vw, 100vh) * 4);
+
+		&::view-transition-old(root) {
+			animation: none;
+		}
+
+		&::view-transition-new(root) {
+			mix-blend-mode: normal;
+			mask: radial-gradient(closest-side, black 50%, transparent) no-repeat;
+			animation: pour-theme 900ms cubic-bezier(0.45, 0, 0.75, 0.75) both;
+		}
+	}
+}
+
 :root {
 	font-family: "Neuton", serif;
 	font-weight: 300;
 	font-style: normal;
-	background-color: var(--color-sblack);
-	color: var(--color-swhite-95);
+	background-color: var(--color-page);
+	color: var(--color-ink);
 	color-scheme: dark;
 	/* Stop iOS inflating text when a phone is rotated to landscape. */
 	-webkit-text-size-adjust: 100%;
 	text-size-adjust: 100%;
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
+}
+
+[data-theme="light"] {
+	--color-page: hsl(0, 0%, 98%);
+	--color-ink: hsl(0, 0%, 10%);
+	--color-ink-soft: hsl(0, 0%, 25%);
+	--color-ink-muted: hsl(0, 0%, 35%);
+	--color-line: hsl(0, 0%, 72%);
+	--color-surface-3: hsl(0, 0%, 82%);
+	--color-surface-2: hsl(0, 0%, 87%);
+	--color-surface-1: hsl(0, 0%, 92%);
+	--color-code: hsl(0, 0%, 95%);
+	--color-sred: #c2273f;
+	--color-sgreen: #2f7a1f;
+	--color-sblue: #1d5fd6;
+	--color-spurple: #7c3fc4;
+	color-scheme: light;
 }
 
 body {
@@ -96,12 +156,22 @@ body {
 		transition-duration: 0.01ms !important;
 		scroll-behavior: auto !important;
 	}
+
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none;
+	}
 }
 
 :not(pre) > code {
 	font-size: 1rem;
 	padding: 0 0.2em;
-	background-color: var(--color-swhite-18);
+	background-color: var(--color-surface-1);
+}
+
+section[data-footnotes] {
+	margin-top: 2.4em;
 }
 
 sup > a {
@@ -109,10 +179,10 @@ sup > a {
 }
 
 kbd {
-	background-color: var(--color-swhite-18);
+	background-color: var(--color-surface-1);
 	border-radius: 3px;
 	border: 1px solid;
-	color: var(--color-swhite-95);
+	color: var(--color-ink);
 	display: inline-block;
 	font-size: 0.9rem;
 	font-weight: bold;
@@ -131,21 +201,70 @@ code {
 	font-style: normal;
 	font-variation-settings: "MONO" 1;
 }
-pre > code {
-	font-size: 1rem;
-}
 
 li:has(> input) {
 	list-style-image: none;
 	margin-left: 8px;
 }
 
+li > input {
+	appearance: none;
+	width: 0.8em;
+	height: 0.8em;
+	padding: 1px;
+	border: 1.5px solid var(--color-ink-muted);
+	border-radius: 3px;
+	vertical-align: -0.05em;
+}
+
+li > input:checked::before {
+	content: "";
+	display: block;
+	height: 100%;
+	background-color: var(--color-ink);
+	clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+}
+
+pre {
+	margin-block: 0.65rem 2.35rem;
+	font-size: 1rem;
+	line-height: 1.55;
+	padding: 0.875rem 1rem;
+	overflow-x: auto;
+	border: 1px solid var(--color-line);
+	border-radius: 10px;
+}
+
+pre[data-copy] {
+	--first-line: calc(0.875rem + 1.55em);
+
+	margin-block: 0;
+	padding-right: 4.5rem;
+	border: none;
+	mask:
+		linear-gradient(to left, transparent 2.5rem, black 4.5rem) top / 100%
+		var(--first-line) no-repeat,
+		linear-gradient(black, black) bottom / 100% calc(100% - var(--first-line))
+		no-repeat;
+}
+
+@media (width < 48rem) {
+	pre {
+		margin-block: 0.55rem 1.9rem;
+		font-size: 0.8125rem;
+	}
+
+	:not(pre) > code {
+		font-size: 0.875rem;
+	}
+}
+
 blockquote blockquote {
-	background-color: var(--color-swhite-22);
+	background-color: var(--color-surface-2);
 }
 
 blockquote blockquote blockquote {
-	background-color: var(--color-swhite-28);
+	background-color: var(--color-surface-3);
 }
 
 /* Tailwind preflight makes every svg a block, which drops inline math onto
@@ -208,19 +327,19 @@ table {
 	width: fit-content;
 	max-width: 100%;
 	overflow: auto;
-	background-color: var(--color-sblack);
-	border: 1px solid var(--color-swhite-95);
+	background-color: var(--color-page);
+	border: 1px solid var(--color-ink);
 }
 
 tr:nth-child(2n) {
-	background-color: var(--color-swhite-18);
+	background-color: var(--color-surface-1);
 }
 
 td,
 th {
 	padding: 0.5em 0.8em;
-	border-right: 1px solid var(--color-swhite-28);
-	border-bottom: 1px solid var(--color-swhite-28);
+	border-right: 1px solid var(--color-surface-3);
+	border-bottom: 1px solid var(--color-surface-3);
 }
 
 td:last-child,
@@ -233,7 +352,7 @@ tr:last-child > td {
 }
 
 th {
-	background-color: var(--color-swhite-22);
+	background-color: var(--color-surface-2);
 	font-weight: 600;
 }
 
@@ -247,94 +366,4 @@ details > summary {
 
 details[open] > summary {
 	list-style-image: url("./assets/dropdown-open.svg");
-}
-
-pre code.hljs {
-	display: block;
-	overflow-x: auto;
-	padding: 1em;
-}
-code.hljs {
-	padding: 3px 5px;
-}
-/*!
-  Theme: Grayscale Dark
-  Author: Alexandre Gavioli (https://github.com/Alexx2/)
-  License: MIT, via base16-schemes-source
-  Adapted to the swhite scale, with sred on keywords and meta.
-*/
-.hljs {
-	color: var(--color-swhite-95);
-	background: var(--color-sblack);
-	border: 1px solid var(--color-swhite-35);
-	border-radius: 10px;
-}
-
-.hljs::selection,
-.hljs ::selection {
-	background-color: var(--color-swhite-22);
-	color: var(--color-swhite-80);
-}
-
-.hljs-comment {
-	color: var(--color-swhite-35);
-}
-
-.hljs-string,
-.hljs-regexp,
-.hljs-number,
-.hljs-literal,
-.hljs-symbol {
-	color: var(--color-sgreen);
-}
-
-.hljs-operator {
-	opacity: 0.7;
-}
-
-.hljs-title,
-.hljs-title.class_,
-.hljs-title.function_,
-.hljs-class .hljs-title,
-.hljs-section,
-.hljs-attribute {
-	color: var(--color-swhite-95);
-}
-
-.hljs-strong {
-	color: var(--color-swhite-95);
-	font-weight: bold;
-}
-
-.hljs-emphasis {
-	color: var(--color-swhite-95);
-	font-style: italic;
-}
-
-.hljs-keyword,
-.hljs-type,
-.hljs-template-tag,
-.hljs-meta,
-.diff .hljs-meta {
-	color: var(--color-sred);
-	font-weight: 700;
-}
-
-.hljs-meta .hljs-keyword,
-.hljs-meta .hljs-string {
-	color: var(--color-sred);
-	font-weight: 700;
-}
-
-.hljs-meta .hljs-keyword,
-.hljs-meta-keyword {
-	font-weight: bold;
-}
-
-.hljs-addition {
-	background-color: hsl(from var(--color-sgreen-light) h s l / 0.2);
-}
-
-.hljs-deletion {
-	background-color: hsl(from var(--color-sred-light) h s l / 0.2);
 }

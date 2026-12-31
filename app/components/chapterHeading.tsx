@@ -1,16 +1,25 @@
-import { useState } from "react";
-import { useAbsoluteHashUrl } from "@/hooks/useAbsoluteUrl";
+import {
+	Children,
+	isValidElement,
+	type PropsWithChildren,
+	type ReactNode,
+	useState,
+} from "react";
 import { cn } from "@/utils";
 import Icon from "./icon";
 
-const sectionHeaderRe = /^((?<chapterIndex>[\d.]+)\s+)?(?<chapterTitle>.*)/;
+const chapterIndexRe = /^([\d.]+)\s+/;
+const COPIED_MS = 2000;
 const punctuationRe = /[,.?!-\s]/g;
 
-function isString(content?: React.ReactNode): content is string {
-	if (typeof content === "string" || content instanceof String) {
-		return true;
-	}
-	return false;
+function plainText(content: ReactNode): string {
+	return Children.toArray(content)
+		.map((child) =>
+			isValidElement<PropsWithChildren>(child)
+				? plainText(child.props.children)
+				: child,
+		)
+		.join("");
 }
 
 export default function ChapterHeading({
@@ -24,58 +33,73 @@ export default function ChapterHeading({
 
 	const Heading = heading;
 
-	const { chapterIndex, chapterTitle } = isString(props.children)
-		? (props.children.match(sectionHeaderRe)?.groups ?? {})
-		: {};
+	const [firstChild, ...otherChildren] = Children.toArray(props.children);
+	const leadingText = typeof firstChild === "string" ? firstChild : "";
+	const chapterIndex = leadingText.match(chapterIndexRe)?.[1];
 
-	const sectionId =
-		chapterTitle !== "" && chapterTitle !== undefined
-			? chapterTitle.trim().toLowerCase().replaceAll(punctuationRe, "")
-			: "";
+	const chapterTitle = chapterIndex
+		? [leadingText.replace(chapterIndexRe, ""), ...otherChildren]
+		: props.children;
 
-	const sectionUrl = useAbsoluteHashUrl(sectionId);
+	const sectionId = plainText(chapterTitle)
+		.toLowerCase()
+		.replaceAll(punctuationRe, "");
 
 	return (
 		<section
 			id={sectionId !== "" ? sectionId : undefined}
-			className="my-4 first:mt-0"
+			className={cn(
+				Heading === "h3" ? "mt-[1.5em] mb-[0.4em]" : "mt-[1.8em] mb-[0.5em]",
+				"scroll-mt-6 first:mt-0 [section+&]:mt-[0.8em]",
+			)}
 		>
-			<button
-				type="button"
-				onClick={async () => {
-					if (sectionId !== "") {
-						await navigator.clipboard.writeText(sectionUrl);
-						setCopied(true);
-					}
-				}}
-				onMouseLeave={() => {
-					if (sectionId !== "") {
-						setCopied(false);
-					}
-				}}
+			<Heading
+				id={props.id}
+				className={cn(
+					Heading === "h1" && "text-3xl/8.5 md:text-[2.7rem]/12",
+					Heading === "h2" && "text-[1.5625rem]/7.5 md:text-4xl",
+					Heading === "h3" && "text-[1.3rem]/6.5 md:text-3xl",
+					"font-heading font-bold",
+				)}
 			>
-				<div
-					className={cn(
-						Heading === "h1" && "text-4xl",
-						Heading === "h2" && "text-3xl",
-						Heading === "h3" && "text-2xl",
-						"group relative flex items-baseline font-bold",
-					)}
+				<button
+					type="button"
+					title={copied ? "link copied" : "copy link to this section"}
+					className="relative block w-fit text-left text-balance hover:text-ink-muted transition duration-150 ease-linear cursor-pointer"
+					onClick={async () => {
+						const sectionUrl = new URL(
+							`#${encodeURIComponent(sectionId)}`,
+							window.location.href,
+						);
+
+						await navigator.clipboard.writeText(sectionUrl.href);
+
+						setCopied(true);
+						setTimeout(() => setCopied(false), COPIED_MS);
+					}}
 				>
-					{chapterIndex && (
-						<div className="inline md:absolute md:right-full md:pr-4">
-							<Heading className="inline">{chapterIndex}</Heading>
-						</div>
-					)}
-					{chapterTitle && (
-						<Heading className="inline mr-2">{chapterTitle}</Heading>
-					)}
-					<Icon
-						className="opacity-0 group-hover:opacity-100 transition-opacity text-xl"
-						variant={copied ? "tick" : "link"}
-					/>
-				</div>
-			</button>
+					<span
+						aria-hidden
+						className="absolute top-0 right-full flex h-[1lh] items-center whitespace-nowrap"
+					>
+						<span className="flex w-5 items-center justify-center text-[0.8em] text-ink-muted md:w-auto md:pr-3">
+							{copied ? (
+								<Icon
+									variant="tick"
+									className="text-[0.7em] translate-y-[0.2em]"
+								/>
+							) : (
+								"#"
+							)}
+						</span>
+						{chapterIndex && (
+							<span className="max-lg:hidden pr-3">{chapterIndex}</span>
+						)}
+					</span>
+					{chapterIndex && <span className="lg:sr-only">{chapterIndex} </span>}
+					{chapterTitle}
+				</button>
+			</Heading>
 		</section>
 	);
 }

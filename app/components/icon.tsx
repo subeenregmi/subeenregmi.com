@@ -8,14 +8,14 @@ import {
 	BiLogoTypescript,
 	BiLogoVuejs,
 } from "react-icons/bi";
-import { BsDot, BsLink } from "react-icons/bs";
+import { BsLink } from "react-icons/bs";
 import { DiGoogleCloudPlatform } from "react-icons/di";
 import { FaCheck, FaDocker, FaGitAlt, FaYoutube } from "react-icons/fa";
 import {
 	FaGithub,
 	FaGolang,
-	FaLink,
 	FaLinkedinIn,
+	FaPen,
 	FaReact,
 	FaRust,
 	FaXTwitter,
@@ -30,16 +30,26 @@ import {
 	IoLogoPython,
 	IoSchoolOutline,
 } from "react-icons/io5";
-import { LuBinary, LuDot } from "react-icons/lu";
+import { LuBinary, LuCopy, LuCopyCheck, LuDot } from "react-icons/lu";
 import {
+	SiDjango,
+	SiFastapi,
 	SiGnubash,
 	SiHaskell,
+	SiLaravel,
 	SiLua,
+	SiNextdotjs,
 	SiNixos,
+	SiNumpy,
+	SiOpencv,
+	SiPhp,
 	SiPulumi,
+	SiPytorch,
 	SiRedis,
+	SiSolidity,
+	SiSqlite,
 } from "react-icons/si";
-import { TbHexagonLetterCFilled } from "react-icons/tb";
+import { TbBrandReactNative, TbHexagonLetterCFilled } from "react-icons/tb";
 import StickmanUrl from "@/assets/stickman.svg";
 import { cn } from "@/utils";
 
@@ -77,10 +87,22 @@ const IconVariantMap = {
 	mongo: BiLogoMongodb,
 	nix: SiNixos,
 	rust: FaRust,
+	php: SiPhp,
+	solidity: SiSolidity,
+	sqlite: SiSqlite,
+	nextJs: SiNextdotjs,
+	reactNative: TbBrandReactNative,
+	laravel: SiLaravel,
+	django: SiDjango,
+	fastApi: SiFastapi,
+	pyTorch: SiPytorch,
+	numPy: SiNumpy,
+	openCv: SiOpencv,
 	arrowRight: GoArrowRight,
-	dot: BsDot,
-	link: FaLink,
 	tick: FiCheck,
+	pen: FaPen,
+	copy: LuCopy,
+	copied: LuCopyCheck,
 	stickman: true,
 };
 
@@ -95,9 +117,9 @@ export default function Icon({ variant, className }: IconProps) {
 	if (variant === "stickman") {
 		return (
 			<img
-				alt="icon"
+				alt=""
 				src={StickmanUrl}
-				className={cn("invert", "h-15", className)}
+				className={cn("dark:invert", "h-15", className)}
 			/>
 		);
 	}
@@ -106,6 +128,10 @@ export default function Icon({ variant, className }: IconProps) {
 	if (!IconComponent) return;
 
 	return (
-		<IconComponent className={cn("inline", className)} stroke="currentColor" />
+		<IconComponent
+			aria-hidden
+			className={cn("inline", className)}
+			stroke="currentColor"
+		/>
 	);
 }

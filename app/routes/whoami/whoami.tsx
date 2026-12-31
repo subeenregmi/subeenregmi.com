@@ -1,42 +1,97 @@
-import Banner from "@/components/banner";
+import Banner, { type BannerProps } from "@/components/banner";
 import Header from "@/components/header";
 import Icon from "@/components/icon";
 import Links from "@/components/links";
+import Socials from "@/components/socials";
 import SpotlightContainer from "@/components/spotlight";
 import TextBlock from "@/components/textblock";
 
+const TECHNOLOGY_ROWS: BannerProps[][] = [
+	[
+		{ text: "C", icon: "c" },
+		{ text: "C++", icon: "cPlusPlus" },
+		{ text: "RUST", icon: "rust" },
+		{ text: "GO", icon: "go" },
+		{ text: "NASM", icon: "assembly" },
+	],
+	[
+		{ text: "PYTHON", icon: "python" },
+		{ text: "TYPESCRIPT", icon: "typescript" },
+		{ text: "LUA", icon: "lua" },
+		{ text: "BASH", icon: "bash" },
+	],
+	[
+		{ text: "PHP", icon: "php" },
+		{ text: "HASKELL", icon: "haskell" },
+		{ text: "NIX", icon: "nix" },
+		{ text: "SOLIDITY", icon: "solidity" },
+	],
+	[
+		{ text: "JAVA", icon: "java" },
+		{ text: "REACT", icon: "react" },
+		{ text: "VUE", icon: "vue" },
+		{ text: "TAILWIND", icon: "tailwind" },
+	],
+	[
+		{ text: "NEXT.JS", icon: "nextJs" },
+		{ text: "REACT NATIVE", icon: "reactNative" },
+		{ text: "LARAVEL", icon: "laravel" },
+	],
+	[
+		{ text: "DJANGO", icon: "django" },
+		{ text: "FLASK", icon: "flask" },
+		{ text: "FASTAPI", icon: "fastApi" },
+		{ text: "GIN", icon: "go" },
+	],
+	[
+		{ text: "PYTORCH", icon: "pyTorch" },
+		{ text: "NUMPY", icon: "numPy" },
+		{ text: "OPENCV", icon: "openCv" },
+		{ text: "GCP", icon: "gcp" },
+	],
+	[
+		{ text: "DOCKER", icon: "docker" },
+		{ text: "PULUMI", icon: "pulumi" },
+		{ text: "MYSQL", icon: "mysql" },
+		{ text: "SQLITE", icon: "sqlite" },
+	],
+	[
+		{ text: "GIT", icon: "git" },
+		{ text: "POSTGRESQL", icon: "postgresql" },
+		{ text: "MONGO", icon: "mongo" },
+		{ text: "REDIS", icon: "redis" },
+	],
+];
+
 export default function WhoAmI() {
 	const bolded = (text: any) => (
-		<span className="text-3xl md:text-5xl font-bold md:text-center inline">
+		<span className="text-[1.5em]/[1.2] md:text-5xl font-bold md:text-center inline">
 			{text}
 		</span>
 	);
 	return (
 		<div className="min-h-dvh pb-safe">
 			<Header />
-			<TextBlock className="flex flex-col justify-center items-center my-[5%]">
-				<p className="mb-2 md:mb-4">
+			<TextBlock className="flex flex-col justify-center items-center my-[5%] text-[clamp(1.0625rem,4.9vw,1.25rem)]">
+				<h1 className="mb-2 text-center text-balance md:mb-4">
 					hello! my name is {bolded("subeen regmi")}
-					<span className="max-sm:hidden">
-						,
-						<br className="md:hidden" /> i am
-					</span>
-				</p>
-				<div className="w-full sm:w-fit text-xl sm:text-2xl mb-2 max-sm:space-y-2">
-					<p className="w-fit">
+					<span className="max-sm:hidden">, i am</span>
+				</h1>
+				<div className="w-full sm:w-fit text-[clamp(1.0625rem,4.55vw,1.25rem)] sm:text-2xl mb-2 max-sm:space-y-2">
+					<p className="w-fit text-balance pl-[calc(1em+0.5rem)] -indent-[calc(1em+0.5rem)]">
 						<Icon variant="locationPin" className="mr-2" />a{" "}
-						<span className="font-bold text-[#e78284]">software engineer</span>{" "}
-						based in reading, united kingdom
+						<span className="font-bold text-sred">software engineer</span> based
+						in reading, united kingdom
 					</p>
-					<p className="w-fit">
+					<p className="w-fit text-balance pl-[calc(1em+0.5rem)] -indent-[calc(1em+0.5rem)]">
 						<Icon variant="educationHat" className="mr-2" />a{" "}
-						<span className="font-bold text-[#a6d189]">third year student</span>{" "}
-						at the university of bath
+						<span className="font-bold text-sgreen">third year student</span> at
+						the university of bath
 					</p>
-					<p className="w-fit">
+					<p className="w-fit text-balance pl-[calc(1em+0.5rem)] -indent-[calc(1em+0.5rem)]">
 						<Icon variant="code" className="mr-2" />a current{" "}
-						<span className="font-bold text-[#8caaee]">
-							part-time software engineer
+						<span className="font-bold text-sblue">
+							software engineering intern
 						</span>{" "}
 						at{" "}
 						<Links
@@ -51,90 +106,26 @@ export default function WhoAmI() {
 							]}
 						/>
 					</p>
-					<p className="w-fit">
-						<Icon variant="laptop" className="mr-2" />a previous{" "}
-						<span className="font-bold text-[#ca9ee6]">
-							software engineering intern
-						</span>{" "}
-						at{" "}
-						<Links
-							className="whitespace-nowrap"
-							links={[
-								{
-									content: "sparklayer b2b",
-									url: "https://www.sparklayer.io/",
-									external: true,
-									externalIcon: true,
-								},
-							]}
-						/>{" "}
-					</p>
 				</div>
-				<p className="text-center">
+				<h2 className="text-center text-balance">
 					i have worked with the following {bolded("technologies")}
-				</p>
-				<SpotlightContainer
-					radius={200}
-					className="md:mt-8 my-4 w-full md:w-[45vw] lg:w-[27.5vw] max-w-full mx-auto flex gap-2 flex-wrap justify-center md:justify-start"
-				>
-					<Banner text="GO" icon="go" />
-					<Banner text="PYTHON" icon="python" />
-					<Banner text="C" icon="c" />
-					<Banner text="C++" icon="cPlusPlus" />
-					<Banner text="RUST" icon="rust" />
-					<Banner text="TYPESCRIPT" icon="typescript" />
-					<Banner text="JAVA" icon="java" />
-					<Banner text="LUA" icon="lua" />
-					<Banner text="HASKELL" icon="haskell" />
-					<Banner text="NIX" icon="nix" />
-					<Banner text="NASM" icon="assembly" />
-					<Banner text="BASH" icon="bash" />
-
-					<Banner text="POSTGRESQL" icon="postgresql" />
-					<Banner text="REDIS" icon="redis" />
-					<Banner text="MYSQL" icon="mysql" />
-					<Banner text="MONGO" icon="mongo" />
-
-					<Banner text="GCP" icon="gcp" />
-					<Banner text="GIT" icon="git" />
-					<Banner text="DOCKER" icon="docker" />
-					<Banner text="PULUMI" icon="pulumi" />
-
-					<Banner text="REACT" icon="react" />
-					<Banner text="TAILWIND" icon="tailwind" />
-					<Banner text="FLASK" icon="flask" />
-					<Banner text="VUE" icon="vue" />
-					<Banner text="GIN" icon="go" />
-				</SpotlightContainer>
-				<p className="text-center">
+				</h2>
+				<div className="@container my-4 w-full max-[359px]:w-[calc(100%+1.25rem)] md:mt-8">
+					<SpotlightContainer className="mx-auto flex w-[23.75em] flex-col gap-[0.5em] text-[min(1rem,calc(100cqw/23.75))]">
+						{TECHNOLOGY_ROWS.map((row) => (
+							<div key={row[0].text} className="flex gap-[0.5em]">
+								{row.map((technology) => (
+									<Banner key={technology.text} {...technology} />
+								))}
+							</div>
+						))}
+					</SpotlightContainer>
+				</div>
+				<h2 className="text-center text-balance">
 					you can {bolded("find me")} on any of these platforms
-				</p>
-				<div className="flex justify-center items-center gap-4 mt-6 mb-8 md:gap-6">
-					<Links
-						className="inline-flex items-center justify-center min-h-11 min-w-11 text-3xl md:text-4xl"
-						links={[
-							{
-								content: <Icon variant="youtube" />,
-								url: "https://www.youtube.com/channel/UCLlTDBQpUxOMOEuCNDWVMOQ",
-								external: true,
-							},
-							{
-								content: <Icon variant="twitter" />,
-								url: "https://x.com/subeenregmi",
-								external: true,
-							},
-							{
-								content: <Icon variant="linkedin" />,
-								url: "https://www.linkedin.com/in/subeenregmi",
-								external: true,
-							},
-							{
-								content: <Icon variant="github" />,
-								url: "https://github.com/subeenregmi",
-								external: true,
-							},
-						]}
-					/>
+				</h2>
+				<div className="flex flex-wrap justify-center items-center gap-4 mt-6 mb-8 text-3xl md:gap-6 md:text-4xl">
+					<Socials />
 				</div>
 			</TextBlock>
 		</div>

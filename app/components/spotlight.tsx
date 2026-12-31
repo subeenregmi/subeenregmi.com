@@ -1,139 +1,95 @@
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { type PropsWithChildren, useEffect, useRef } from "react";
 
 interface SpotlightContainerProps {
-	children: ReactNode;
 	className?: string;
-	radius?: number;
-	smoothing?: number; // Lerp factor (0-1), lower = smoother
 }
+
+const LIGHT_RADIUS = 150;
+const FADE_MS = 80;
+const SETTLED_DIFFERENCE = 0.005;
 
 export default function SpotlightContainer({
 	children,
-	className = "",
-	radius = 150,
-	smoothing = 0.15,
-}: SpotlightContainerProps) {
+	className,
+}: PropsWithChildren<SpotlightContainerProps>) {
 	const containerRef = useRef<HTMLDivElement>(null);
-	const mousePosRef = useRef<{ x: number; y: number } | null>(null);
-	const intensitiesRef = useRef<Map<HTMLElement, number>>(new Map());
-	const animationRef = useRef<number | null>(null);
 
-	// Lerp function for smooth interpolation
-	const lerp = (current: number, target: number, factor: number) =>
-		current + (target - current) * factor;
-
-	// Animation loop that smoothly updates intensities
-	const animate = useCallback(() => {
-		if (!containerRef.current) return;
-
-		const items =
-			containerRef.current.querySelectorAll<HTMLElement>(".spotlight-item");
-		let needsUpdate = false;
-
-		items.forEach((item) => {
-			const currentIntensity = intensitiesRef.current.get(item) ?? 0;
-			let targetIntensity = 0;
-
-			if (mousePosRef.current) {
-				const rect = item.getBoundingClientRect();
-				const containerRect = containerRef.current?.getBoundingClientRect();
-				if (!containerRect) return;
-
-				// Get center of the item relative to container
-				const itemCenterX = rect.left - containerRect.left + rect.width / 2;
-				const itemCenterY = rect.top - containerRect.top + rect.height / 2;
-
-				// Calculate distance from mouse to item center
-				const distance = Math.sqrt(
-					(mousePosRef.current.x - itemCenterX) ** 2 +
-						(mousePosRef.current.y - itemCenterY) ** 2,
-				);
-
-				// Calculate target intensity (1 = fully lit, 0 = default dim)
-				// Use a quadratic ease-out curve for more gradual falloff
-				const linearIntensity = Math.max(0, 1 - distance / radius);
-				targetIntensity = linearIntensity * linearIntensity; // Quadratic falloff
-			}
-
-			// Lerp toward target intensity
-			const newIntensity = lerp(currentIntensity, targetIntensity, smoothing);
-
-			// Only update if there's a meaningful difference
-			if (Math.abs(newIntensity - currentIntensity) > 0.001) {
-				intensitiesRef.current.set(item, newIntensity);
-				item.style.setProperty(
-					"--spotlight-intensity",
-					newIntensity.toString(),
-				);
-				needsUpdate = true;
-			} else if (Math.abs(newIntensity - targetIntensity) > 0.001) {
-				// Snap to target if we're close enough
-				intensitiesRef.current.set(item, targetIntensity);
-				item.style.setProperty(
-					"--spotlight-intensity",
-					targetIntensity.toString(),
-				);
-			}
-		});
-
-		// Continue animation if values haven't settled
-		if (needsUpdate) {
-			animationRef.current = requestAnimationFrame(animate);
-		} else {
-			animationRef.current = null;
-		}
-	}, [radius, smoothing]);
-
-	// Start animation loop when needed
-	const startAnimation = useCallback(() => {
-		if (animationRef.current === null) {
-			animationRef.current = requestAnimationFrame(animate);
-		}
-	}, [animate]);
-
-	// Document-level mouse tracking for extended detection area
 	useEffect(() => {
 		// Touch devices have no cursor to follow, and tapping makes iOS emit a
 		// synthetic mousemove that would dim every item away from the tap. Leave
 		// the resting intensity from app.css in place instead.
 		if (window.matchMedia("(hover: none)").matches) return;
 
-		const handleDocumentMouseMove = (e: MouseEvent) => {
-			if (!containerRef.current) return;
+		const items = Array.from(
+			containerRef.current?.querySelectorAll<HTMLElement>(".spotlight-item") ??
+				[],
+		);
+		const intensities = items.map(() => 0);
+		let mouse: { x: number; y: number } | null = null;
+		let lastFrameTime = 0;
+		let frameRequest = 0;
 
-			const rect = containerRef.current.getBoundingClientRect();
+		function targetIntensity(item: HTMLElement) {
+			if (!mouse) return 0;
 
-			// Check if mouse is within extended bounds (container + radius)
-			const isWithinBounds =
-				e.clientX >= rect.left - radius &&
-				e.clientX <= rect.right + radius &&
-				e.clientY >= rect.top - radius &&
-				e.clientY <= rect.bottom + radius;
+			const { left, right, top, bottom } = item.getBoundingClientRect();
+			const distanceX = Math.max(left - mouse.x, 0, mouse.x - right);
+			const distanceY = Math.max(top - mouse.y, 0, mouse.y - bottom);
+			const distance = Math.hypot(distanceX, distanceY);
 
-			if (isWithinBounds) {
-				mousePosRef.current = {
-					x: e.clientX - rect.left,
-					y: e.clientY - rect.top,
-				};
-				startAnimation();
-			} else if (mousePosRef.current !== null) {
-				// Only trigger fade out if we were previously tracking
-				mousePosRef.current = null;
-				startAnimation(); // Fade out
-			}
-		};
+			return Math.max(0, 1 - distance / LIGHT_RADIUS) ** 2;
+		}
 
-		document.addEventListener("mousemove", handleDocumentMouseMove);
-		return () =>
-			document.removeEventListener("mousemove", handleDocumentMouseMove);
-	}, [radius, startAnimation]);
+		function drawFrame(now: number) {
+			const targets = items.map(targetIntensity);
+			const elapsed = Math.max(0, now - lastFrameTime);
+			const progress = 1 - Math.exp(-elapsed / FADE_MS);
+			lastFrameTime = now;
 
-	// Cleanup animation on unmount
-	useEffect(() => {
+			items.forEach((item, i) => {
+				const difference = targets[i] - intensities[i];
+				const isSettled = Math.abs(difference) < SETTLED_DIFFERENCE;
+
+				intensities[i] = isSettled
+					? targets[i]
+					: intensities[i] + difference * progress;
+				item.style.setProperty("--spotlight-intensity", `${intensities[i]}`);
+			});
+
+			const isLightSettled = intensities.every(
+				(intensity, i) => intensity === targets[i],
+			);
+
+			frameRequest = isLightSettled ? 0 : requestAnimationFrame(drawFrame);
+		}
+
+		function startFade() {
+			if (frameRequest) return;
+
+			lastFrameTime = performance.now();
+			frameRequest = requestAnimationFrame(drawFrame);
+		}
+
+		function followMouse(event: MouseEvent) {
+			mouse = { x: event.clientX, y: event.clientY };
+			startFade();
+		}
+
+		function turnOff() {
+			mouse = null;
+			startFade();
+		}
+
+		const page = document.documentElement;
+		page.addEventListener("mousemove", followMouse);
+		page.addEventListener("mouseleave", turnOff);
+		window.addEventListener("scroll", startFade, { passive: true });
+
 		return () => {
-			if (animationRef.current !== null) {
-				cancelAnimationFrame(animationRef.current);
-			}
+			cancelAnimationFrame(frameRequest);
+			page.removeEventListener("mousemove", followMouse);
+			page.removeEventListener("mouseleave", turnOff);
+			window.removeEventListener("scroll", startFade);
 		};
 	}, []);
 

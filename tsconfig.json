@@ -17,7 +17,6 @@
 		"jsx": "react-jsx",
 		"rootDirs": [".", "./.react-router/types"],
 		"paths": {
-			"@/blog/*": ["./blogs/*"],
 			"@/*": ["./app/*"]
 		},
 		"esModuleInterop": true,

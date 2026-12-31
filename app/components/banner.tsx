@@ -7,9 +7,12 @@ export interface BannerProps {
 
 export default function Banner({ text, icon }: BannerProps) {
 	return (
-		<div className="spotlight-item border border-spotlight-35 text-spotlight-35 rounded-md text-base w-fit transition-all duration-150">
-			<p className="font-blocks font-bold m-1 text-spotlight-45 transition-all duration-150">
-				<Icon className="-mt-0.5 pr-0.5" variant={icon ?? "python"} />
+		<div className="spotlight-item border border-spotlight-line text-spotlight-line rounded-md grow whitespace-nowrap text-center leading-normal">
+			<p className="font-blocks font-bold m-[0.25em] text-spotlight-text">
+				<Icon
+					className="-mt-[0.125em] pr-[0.125em]"
+					variant={icon ?? "python"}
+				/>
 				{text}
 			</p>
 		</div>
