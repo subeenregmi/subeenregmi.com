@@ -81,7 +81,7 @@ export default function WhoAmI() {
 					<p className="w-fit text-balance pl-[calc(1em+0.5rem)] -indent-[calc(1em+0.5rem)]">
 						<Icon variant="locationPin" className="mr-2" />a{" "}
 						<span className="font-bold text-sred">software engineer</span> based
-						in reading, united kingdom
+						in the united kingdom
 					</p>
 					<p className="w-fit text-balance pl-[calc(1em+0.5rem)] -indent-[calc(1em+0.5rem)]">
 						<Icon variant="educationHat" className="mr-2" />a{" "}

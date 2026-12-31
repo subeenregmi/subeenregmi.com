@@ -17,8 +17,7 @@ export const meta: Route.MetaFunction = () => [
 	{ title: "subeen regmi" },
 	{
 		name: "description",
-		content:
-			"subeen regmi — software engineer based in reading, united kingdom.",
+		content: "subeen regmi — software engineer based in the united kingdom.",
 	},
 ];
 
