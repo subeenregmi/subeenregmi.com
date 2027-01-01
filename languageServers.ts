@@ -10,13 +10,21 @@ import {
 	StreamMessageReader,
 	StreamMessageWriter,
 } from "vscode-jsonrpc/node";
+import {
+	missingFiles,
+	suggestFiles,
+} from "./app/routes/editor/fileNames.server.ts";
+import { matchedLetters } from "./app/routes/editor/matching.ts";
 
 const EVENT = "site:language-server";
 const CHECK_DELAY_MS = 250;
+const REPORT_WAIT_MS = 1000;
 const IDLE_MS = 60_000;
 const MAX_SUGGESTIONS = 200;
+const REACT_PROPS = ["children?", "key?", "ref?"];
 const WARM_UP_CHECK_MS = 100;
 const MAX_WARM_UP_CHECKS = 100;
+const COMPONENT_PATH = "/app/components/blog/";
 const WATCHED_PATTERN = /\.(?:css|tsx?)$/;
 const WATCH_TYPES: Record<string, number> = { add: 1, change: 2, unlink: 3 };
 
@@ -38,8 +46,16 @@ const SETTINGS: Record<string, object> = {
 };
 const CLIENT_CAPABILITIES = {
 	textDocument: {
+		codeAction: {
+			codeActionLiteralSupport: {
+				codeActionKind: { valueSet: ["quickfix", "source"] },
+			},
+		},
 		completion: {
-			completionItem: { documentationFormat: ["markdown"] },
+			completionItem: {
+				documentationFormat: ["markdown"],
+				snippetSupport: true,
+			},
 		},
 		diagnostic: {},
 		hover: { contentFormat: ["markdown"] },
@@ -51,14 +67,18 @@ const CLIENT_CAPABILITIES = {
 	workspace: { configuration: true, didChangeWatchedFiles: {} },
 };
 const SERVER_CAPABILITIES = {
+	codeActionProvider: true,
+	colorProvider: true,
 	completionProvider: { resolveProvider: true },
+	definitionProvider: true,
 	documentFormattingProvider: true,
 	hoverProvider: true,
+	renameProvider: true,
 	signatureHelpProvider: { triggerCharacters: ["(", ","] },
 	textDocumentSync: { change: 1, openClose: true },
 };
 
-type ServerName = "typescript" | "tailwind";
+type ServerName = "biome" | "tailwind" | "typescript";
 
 interface Position {
 	line: number;
@@ -70,7 +90,28 @@ interface Suggestion {
 	sortText?: string;
 	labelDetails?: { description?: string };
 	data?: object;
-	textEdit?: { range: { start: Position; end: Position } };
+	textEdit?: { range: Range };
+}
+
+interface Range {
+	start: Position;
+	end: Position;
+}
+
+interface Problem {
+	range: Range;
+	message: string;
+}
+
+interface Report {
+	version: number;
+	problems: Problem[];
+}
+
+interface CodeAction {
+	kind?: string;
+	title: string;
+	edit?: object;
 }
 
 interface SuggestionList {
@@ -83,8 +124,14 @@ interface OpenFile {
 	text: string;
 	version: number;
 	sentVersion: number;
-	problems: Partial<Record<ServerName, object[]>>;
+	reports: Partial<Record<ServerName | "site", Report>>;
 	check?: NodeJS.Timeout;
+	sending?: NodeJS.Timeout;
+}
+
+interface Notice {
+	textDocument?: { uri: string; [key: string]: unknown };
+	[key: string]: unknown;
 }
 
 interface Server {
@@ -92,8 +139,8 @@ interface Server {
 	connection: MessageConnection;
 }
 
-function spawnTypescript() {
-	const process = spawn("node_modules/.bin/tsc", ["--lsp", "--stdio"], {
+function spawnServer(command: string, options: string[]) {
+	const process = spawn(`node_modules/.bin/${command}`, options, {
 		stdio: ["pipe", "pipe", "ignore"],
 	});
 	const reader = new StreamMessageReader(process.stdout);
@@ -156,6 +203,12 @@ async function warmUpTailwind(connection: MessageConnection) {
 	return connection;
 }
 
+const isReactProp = ({ label }: Suggestion) =>
+	Number(REACT_PROPS.includes(label));
+
+const isOverlapping = (a: Range, b: Range) =>
+	a.start.line <= b.end.line && a.end.line >= b.start.line;
+
 function closestItems(
 	{ items }: SuggestionList,
 	text: string,
@@ -166,29 +219,36 @@ function closestItems(
 	const word = start
 		? before.slice(start)
 		: (before.match(/[\w$-]*$/)?.[0] ?? "");
-	const typed = word.toLowerCase();
-
-	const starts = ({ label }: Suggestion) =>
-		label.toLowerCase().startsWith(typed);
-	const hasLetters = ({ label }: Suggestion) => {
-		let found = 0;
-		for (const letter of label.toLowerCase()) {
-			if (letter === typed[found]) found++;
-		}
-
-		return found === typed.length;
-	};
 	const isReady = ({ labelDetails }: Suggestion) =>
-		typed !== "" || labelDetails?.description === undefined;
+		word !== "" || labelDetails?.description === undefined;
 
-	const matching = items
-		.filter((item) => hasLetters(item) && isReady(item))
-		.sort(
-			(a, b) =>
-				Number(starts(b)) - Number(starts(a)) ||
-				(a.sortText ?? a.label).localeCompare(b.sortText ?? b.label),
-		);
-	return { isIncomplete: true, items: matching.slice(0, MAX_SUGGESTIONS) };
+	const matching = items.filter(isReady).flatMap((item) => {
+		const letters = matchedLetters(item.label, word);
+		if (!letters) return [];
+
+		const closeness =
+			Number(item.label.startsWith(word)) +
+			Number(item.label.toLowerCase().startsWith(word.toLowerCase()));
+		return [{ item, closeness, lastLetter: letters.at(-1) ?? 0 }];
+	});
+	const closestFirst = matching.sort(
+		(a, b) =>
+			b.closeness - a.closeness ||
+			a.lastLetter - b.lastLetter ||
+			isReactProp(a.item) - isReactProp(b.item) ||
+			(a.item.sortText ?? "").localeCompare(b.item.sortText ?? "") ||
+			a.item.label.localeCompare(b.item.label),
+	);
+
+	const closest = closestFirst.slice(0, MAX_SUGGESTIONS);
+	return { isIncomplete: true, items: closest.map(({ item }) => item) };
+}
+
+function withSitePaths(method: string, result: object | null) {
+	const isSentBack = method === "textDocument/completion";
+	if (isSentBack) return result;
+
+	return JSON.parse(JSON.stringify(result).replaceAll(`"${ROOT}/`, '"/'));
 }
 
 class LanguageBridge {
@@ -217,7 +277,7 @@ class LanguageBridge {
 					? { capabilities: SERVER_CAPABILITIES }
 					: await this.#answer(method, params, tab);
 
-			reply({ result: result ?? null });
+			reply({ result: withSitePaths(method, result ?? null) });
 		} catch (error) {
 			reply({ error: { code: -32603, message: (error as Error).message } });
 		}
@@ -262,21 +322,26 @@ class LanguageBridge {
 	}
 
 	#startServers() {
-		const typescript = spawnTypescript();
+		const biome = spawnServer("biome", ["lsp-proxy"]);
 		const tailwind = spawnTailwind();
-		this.#processes = [typescript.process, tailwind.process];
+		const typescript = spawnServer("tsc", ["--lsp", "--stdio"]);
+		this.#processes = [biome.process, tailwind.process, typescript.process];
 		for (const process of this.#processes) {
 			process.on("error", () => this.#stopWith(process));
 			process.on("exit", () => this.#stopWith(process));
 		}
 
-		tailwind.connection.onNotification(
-			"textDocument/publishDiagnostics",
-			({ uri, diagnostics }) => this.#report(uri, "tailwind", diagnostics),
-		);
+		for (const [name, { connection }] of Object.entries({ biome, tailwind })) {
+			connection.onNotification(
+				"textDocument/publishDiagnostics",
+				({ uri, version, diagnostics }) =>
+					this.#report(uri, name as ServerName, diagnostics, version),
+			);
+		}
 		this.#servers = {
-			typescript: startServer(typescript),
+			biome: startServer(biome),
 			tailwind: startServer(tailwind).then(warmUpTailwind),
+			typescript: startServer(typescript),
 		};
 		for (const [uri, file] of this.#files) this.#showFile(uri, file);
 	}
@@ -291,8 +356,13 @@ class LanguageBridge {
 		return connection?.sendRequest<Answer | null>(method, params) ?? null;
 	}
 
-	#notify(method: string, params: object) {
-		for (const server of Object.values(this.#servers ?? {})) {
+	#notify(method: string, params: Notice) {
+		const isPost = params.textDocument?.uri.includes(COMPONENT_PATH) === false;
+		const servers = Object.entries(this.#servers ?? {}).filter(
+			([name]) => name !== "biome" || !isPost,
+		);
+
+		for (const [, server] of servers) {
 			server
 				.then((connection) => connection.sendNotification(method, params))
 				.catch(() => {});
@@ -315,7 +385,7 @@ class LanguageBridge {
 					text,
 					version,
 					sentVersion: 0,
-					problems: {},
+					reports: {},
 				});
 			}
 			case "textDocument/didChange": {
@@ -337,10 +407,64 @@ class LanguageBridge {
 					(await this.#ask("typescript", method, params)) ??
 					this.#ask("tailwind", method, params)
 				);
+			case "textDocument/codeAction":
+				return this.#fixes(params);
+			case "textDocument/documentColor":
+				return this.#ask("tailwind", method, params);
 			case "textDocument/formatting":
+				return this.#ask("biome", method, params);
+			case "textDocument/rename":
+				return this.#rename(params);
+			case "textDocument/definition":
 			case "textDocument/signatureHelp":
 				return this.#ask("typescript", method, params);
 		}
+	}
+
+	async #fixes(params: {
+		textDocument: { uri: string };
+		range: Range;
+		context: { only?: string[] };
+	}) {
+		const { uri } = params.textDocument;
+		const { reports = {} } = this.#files.get(uri) ?? {};
+		const isComponent = uri.includes(COMPONENT_PATH);
+		const isWholeFile = params.context.only !== undefined;
+		const servers: ServerName[] = isWholeFile
+			? ["biome"]
+			: ["typescript", "tailwind", ...(isComponent ? ["biome" as const] : [])];
+
+		const found = await Promise.all(
+			servers.map((server) => {
+				const { problems = [] } = reports[server] ?? {};
+				const diagnostics = problems.filter(({ range }) =>
+					isOverlapping(range, params.range),
+				);
+				const context = { ...params.context, diagnostics };
+
+				return this.#ask<CodeAction[]>(server, "textDocument/codeAction", {
+					...params,
+					context,
+				});
+			}),
+		);
+		return found
+			.flatMap((fixes) => fixes ?? [])
+			.filter(({ edit }) => edit !== undefined);
+	}
+
+	async #rename(params: object) {
+		const renamed = await this.#ask<{ changes?: object }>(
+			"typescript",
+			"textDocument/rename",
+			params,
+		);
+		const files = Object.keys(renamed?.changes ?? {});
+		if (files.length > 1) {
+			throw new Error("other files use this name too");
+		}
+
+		return renamed;
 	}
 
 	async #suggest(params: {
@@ -348,10 +472,12 @@ class LanguageBridge {
 		position: Position;
 	}) {
 		const method = "textDocument/completion";
-		const text = this.#files.get(params.textDocument.uri)?.text ?? "";
+		const { uri } = params.textDocument;
+		const text = this.#files.get(uri)?.text ?? "";
 
 		const found =
 			(await this.#ask<SuggestionList>("typescript", method, params)) ??
+			suggestFiles(uri, text, params.position) ??
 			(await this.#ask<SuggestionList>("tailwind", method, params));
 		return found && closestItems(found, text, params.position);
 	}
@@ -401,25 +527,55 @@ class LanguageBridge {
 
 		clearTimeout(file.check);
 		file.check = setTimeout(() => {
-			this.#ask<{ items?: object[] }>("typescript", "textDocument/diagnostic", {
-				textDocument: { uri },
-			})
-				.then((report) => this.#report(uri, "typescript", report?.items ?? []))
+			const { sentVersion, text } = file;
+			this.#report(uri, "site", missingFiles(text), sentVersion);
+			this.#ask<{ items?: Problem[] }>(
+				"typescript",
+				"textDocument/diagnostic",
+				{ textDocument: { uri } },
+			)
+				.then((answer) =>
+					this.#report(uri, "typescript", answer?.items ?? [], sentVersion),
+				)
 				.catch(() => {});
 		}, CHECK_DELAY_MS);
 	}
 
-	#report(uri: string, server: ServerName, problems: object[]) {
+	#report(
+		uri: string,
+		server: ServerName | "site",
+		problems: Problem[],
+		version?: number,
+	) {
+		const file = this.#files.get(uri);
+		if (!file || (version ?? file.sentVersion) !== file.sentVersion) return;
+
+		file.reports[server] = { version: file.sentVersion, problems };
+		clearTimeout(file.sending);
+
+		const isComplete = Object.values(file.reports).every(
+			(report) => report.version === file.sentVersion,
+		);
+		if (isComplete) this.#sendProblems(uri);
+		else {
+			const send = () => this.#sendProblems(uri);
+			file.sending = setTimeout(send, REPORT_WAIT_MS);
+		}
+	}
+
+	#sendProblems(uri: string) {
 		const file = this.#files.get(uri);
 		if (!file) return;
 
-		file.problems[server] = problems;
+		const diagnostics = Object.values(file.reports)
+			.filter(({ version }) => version === file.sentVersion)
+			.flatMap(({ problems }) => problems);
 		this.#send(file.tab, {
 			method: "textDocument/publishDiagnostics",
 			params: {
 				uri: uri.slice(ROOT.length),
 				version: file.version,
-				diagnostics: Object.values(file.problems).flat(),
+				diagnostics,
 			},
 		});
 	}
