@@ -36,7 +36,13 @@ import {
 import { createPortal } from "react-dom";
 import { paperHint, pastePaper } from "./citing";
 import { codeColors } from "./codeColors";
-import { endMarkup, insertLink, toggleStars, toggleTask } from "./commands";
+import {
+	continueAfterTag,
+	endMarkup,
+	insertLink,
+	toggleStars,
+	toggleTask,
+} from "./commands";
 import { completions } from "./completions";
 import ComponentEditor from "./componentEditor";
 import {
@@ -195,6 +201,7 @@ export default function MarkdownEditor({
 					...historyKeymap,
 					...foldKeymap,
 					{ key: "Enter", run: endMarkup },
+					{ key: "Enter", run: continueAfterTag },
 					{ key: "Enter", run: continueMarkup },
 					{ key: "Enter", run: insertNewlineKeepIndent },
 					{ key: "Backspace", run: deleteMarkupBackward },
