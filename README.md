@@ -37,6 +37,8 @@ Select **code** to see and change the whole file, with its metadata. A post with
 
 Point at a component and select **`</>`** to write its code under the live result. React, types, HTML and Tailwind classes have suggestions, errors and hover text there. A doc comment (`/** ... */`) on the component or on a prop shows in the post editor too. The code behaves as in VS Code: <kbd>Cmd</kbd> <kbd>S</kbd> fixes and formats it with Biome, <kbd>Cmd</kbd> <kbd>.</kbd> shows fixes, <kbd>F2</kbd> renames, and <kbd>F12</kbd> goes to a definition. Type `/` in a string to pick a file from `public/`. Claude Code can also make a component for you.
 
+In **edit**, a word with a red dotted line is not in the dictionary. Point at it, or press <kbd>Cmd</kbd> <kbd>.</kbd> on it, to see suggestions. Select **add to words** to keep the word in `blogs/words.txt`, for all posts. The check runs on your machine and sends nothing to other services.
+
 Select the eye, in the editor or in the list, to hide a post. A hidden post stays in the repository, which is public, but the build leaves it out of the site.
 
 The editor exists only in development. The build leaves it out.

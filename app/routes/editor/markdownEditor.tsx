@@ -64,6 +64,7 @@ import MdxBlock from "./mdxBlock";
 import { type Place, positionAfter } from "./place";
 import { problems } from "./problems";
 import { RenderedBlocks } from "./renderedBlocks";
+import { spellCheck } from "./spellCheck";
 import { systemReplacements } from "./systemReplacements";
 import { closePostTags, linkedTags, wrapSelection } from "./tagTyping";
 
@@ -163,7 +164,11 @@ export default function MarkdownEditor({
 				editingState,
 				isCodeOnly
 					? codeMode
-					: [moduleFolds, livePreview(renderedBlocks, openReference)],
+					: [
+							moduleFolds,
+							livePreview(renderedBlocks, openReference),
+							spellCheck,
+						],
 				editorTheme,
 				markdown({
 					completeHTMLTags: false,
@@ -213,10 +218,7 @@ export default function MarkdownEditor({
 					indentWithTab,
 				]),
 				EditorView.lineWrapping,
-				EditorView.contentAttributes.of({
-					"aria-label": "post",
-					spellcheck: String(!isCodeOnly),
-				}),
+				EditorView.contentAttributes.of({ "aria-label": "post" }),
 				EditorView.updateListener.of(({ docChanged, state, view }) => {
 					if (!docChanged) return;
 

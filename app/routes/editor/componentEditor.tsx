@@ -37,7 +37,7 @@ import { codeOnlyTheme, codePanelTheme, editorTheme } from "./editorTheme";
 import { fetchJsonOrFail } from "./fetchJson";
 import { foldMark } from "./folds";
 import { folderOf } from "./jsx";
-import { formatKeymap, languageActions, unlessFixing } from "./languageActions";
+import { formatKeymap, languageActions, withFixes } from "./languageActions";
 import { codeHelp } from "./languageClient";
 import { completeCode, suggestionLooks } from "./languageCompletions";
 import { componentTyping } from "./tagTyping";
@@ -129,7 +129,7 @@ export default function ComponentEditor({
 						highlightSelectionMatches({ highlightWordAroundCursor: true }),
 						autocompletion({
 							...suggestionLooks,
-							override: [unlessFixing((context) => completeCode(context))],
+							override: withFixes([(context) => completeCode(context)]),
 						}),
 						codeHelp(path),
 						keymap.of([

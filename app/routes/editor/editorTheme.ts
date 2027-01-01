@@ -212,6 +212,19 @@ const theme = EditorView.theme({
 		color: "var(--color-ink-muted)",
 		textAlign: "center",
 	},
+	".cm-content ::highlight(misspelling)": {
+		textDecoration: "underline dotted 2px var(--color-sred)",
+		textUnderlineOffset: "3px",
+	},
+	".cm-spelling": { maxWidth: "24rem" },
+	".cm-spelling button": {
+		margin: "0.125rem 0 0.125rem 0.375rem",
+		padding: "0 0.375rem",
+		borderRadius: "3px",
+		backgroundColor: "var(--color-surface-3)",
+		color: "var(--color-ink)",
+		cursor: "pointer",
+	},
 	".cm-formula": { padding: "0.5rem 1rem" },
 	".cm-completionInfo img": { maxWidth: "12rem", maxHeight: "8rem" },
 	".cm-tooltip": {

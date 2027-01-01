@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @source not "../blogs/*.bib";
+@source not "../blogs/words.txt";
 @source not "../.claude";
 @source not "../tests";
 

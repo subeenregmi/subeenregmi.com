@@ -77,7 +77,7 @@ async function fetchActions(
 	});
 }
 
-const setFixes = StateEffect.define<Completion[]>();
+export const setFixes = StateEffect.define<Completion[]>();
 
 export const fixes = StateField.define<Completion[]>({
 	create: () => [],
@@ -89,15 +89,20 @@ export const fixes = StateField.define<Completion[]>({
 	},
 });
 
-export const unlessFixing =
-	(source: CompletionSource): CompletionSource =>
-	(context) => {
-		const options = context.state.field(fixes);
+const completeFixes: CompletionSource = ({ state, pos }) => {
+	const options = state.field(fixes);
 
-		return options.length > 0
-			? { from: context.pos, options, filter: false }
-			: source(context);
-	};
+	return options.length > 0 ? { from: pos, options, filter: false } : null;
+};
+
+export const withFixes = (sources: CompletionSource[]): CompletionSource[] => [
+	completeFixes,
+	...sources.map(
+		(source): CompletionSource =>
+			(context) =>
+				context.state.field(fixes).length > 0 ? null : source(context),
+	),
+];
 
 const showFixes: Command = (view) => {
 	const plugin = LSPPlugin.get(view);

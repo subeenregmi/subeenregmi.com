@@ -937,7 +937,31 @@ test("a new image does not replace an image with the same name", async () => {
 	assert.equal(new Set(urls).size, 8);
 });
 
-test("another website cannot save a post, an image, a paper or a component", async () => {
+test("the spell check finds wrong words and learns new ones", async () => {
+	const text = "🚀 A definately good homelab, in colour.";
+	const from = text.indexOf("definately");
+	const mistake = { from, to: from + "definately".length };
+	const checkTestText = () => sendTestRequest("/api/spelling", "POST", text);
+
+	const { result: first } = await checkTestText();
+	const broken = await sendTestRequest("/api/spelling", "PUT", "two\nwords");
+	await sendTestRequest("/api/spelling", "PUT", "zebra");
+	await sendTestRequest("/api/spelling", "PUT", "homelab");
+	await sendTestRequest("/api/spelling", "PUT", "homelab");
+	const { result: second } = await checkTestText();
+
+	assert.equal(first.length, 2);
+	assert.partialDeepStrictEqual(first[0], mistake);
+	assert.equal(first[0].suggestions[0], "definitely");
+	assert.deepEqual(broken, {
+		status: 400,
+		result: { message: "that is not a word" },
+	});
+	assert.deepEqual(second, [first[0]]);
+	assert.equal(readTestFile("blogs/words.txt"), "homelab\nzebra\n");
+});
+
+test("another website cannot save a post, an image, a paper, a component or a word", async () => {
 	const form = new FormData();
 	form.set("image", new File(["pixels"], "test-foreign.png"));
 	const headers = { Origin: "https://other.example" };
@@ -960,10 +984,11 @@ test("another website cannot save a post, an image, a paper or a component", asy
 		sendForeign("/images", "POST", form),
 		sendForeign("/api/papers/test-suggested", "POST", "10.1234/test"),
 		sendForeign("/api/components/testForeign", "POST", ""),
+		sendForeign("/api/spelling", "PUT", "foreignword"),
 	]);
 
 	const refusal = { message: "Another website cannot use the editor." };
-	assert.deepEqual(answers, [refusal, refusal, refusal, refusal]);
+	assert.deepEqual(answers, [refusal, refusal, refusal, refusal, refusal]);
 	assert.equal(existsSync(testFile("blogs/test-foreign.mdx")), false);
 	assert.equal(existsSync(testFile("public/images/test-foreign.png")), false);
 	assert.equal(existsSync(testFile("app/components/blog/testForeign")), false);

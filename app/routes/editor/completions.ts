@@ -17,7 +17,7 @@ import { fetchJsonOrFail } from "./fetchJson";
 import { headings } from "./headings";
 import { fetchReferences, fetchSyntax, type References } from "./hints";
 import { folderOf, openTagAt } from "./jsx";
-import { unlessFixing } from "./languageActions";
+import { withFixes } from "./languageActions";
 import { startTagHelp } from "./languageClient";
 import {
 	completeCode,
@@ -394,7 +394,7 @@ export const completions = (
 	reopenAfterDelete,
 	autocompletion({
 		...suggestionLooks,
-		override: [
+		override: withFixes([
 			completeLanguage,
 			completeModuleCode,
 			outsideCode(completeComponent(onMake, onProblem)),
@@ -403,6 +403,6 @@ export const completions = (
 			outsideCode(completeEnvironment),
 			outsideCode(completeReference),
 			outsideCode(completePaper(onProblem)),
-		].map(unlessFixing),
+		]),
 	}),
 ];
