@@ -55,7 +55,7 @@
         "@tailwindcss/vite": "^4.1.13",
         "@types/mdx": "^2.0.14",
         "@types/node": "^26",
-        "@types/react": "^19.1.13",
+        "@types/react": "^19.3.4",
         "@types/react-dom": "^19.1.9",
         "mathjax-full": "^3.2.1",
         "mdxlint": "^1.0.0",
