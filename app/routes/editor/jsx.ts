@@ -42,7 +42,7 @@ export function tagRanges(state: EditorState) {
 	return ranges;
 }
 
-const moduleNodes = (state: EditorState) =>
+export const moduleNodes = (state: EditorState) =>
 	ensureSyntaxTree(state, state.doc.length, PARSE_MS)?.topNode.getChildren(
 		"ModuleCode",
 	) ?? [];

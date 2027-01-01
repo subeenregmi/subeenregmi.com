@@ -12,7 +12,12 @@ import {
 	indentWithTab,
 } from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
-import { bracketMatching, indentUnit } from "@codemirror/language";
+import {
+	bracketMatching,
+	foldGutter,
+	foldKeymap,
+	indentUnit,
+} from "@codemirror/language";
 import { formatDocument } from "@codemirror/lsp-client";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
@@ -20,6 +25,7 @@ import { useEffect, useRef, useState } from "react";
 import { useBeforeUnload } from "react-router";
 import { codeOnlyTheme, codePanelTheme, editorTheme } from "./editorTheme";
 import { fetchJsonOrFail } from "./fetchJson";
+import { foldMark } from "./folds";
 import { folderOf } from "./jsx";
 import { codeHelp } from "./languageClient";
 import { colorSquares, completeCode } from "./languageCompletions";
@@ -88,6 +94,7 @@ export default function ComponentEditor({
 						indentUnit.of("\t"),
 						EditorState.tabSize.of(4),
 						lineNumbers(),
+						foldGutter({ markerDOM: foldMark }),
 						EditorView.lineWrapping,
 						history(),
 						closeBrackets(),
@@ -103,6 +110,7 @@ export default function ComponentEditor({
 							...closeBracketsKeymap,
 							...completionKeymap,
 							...historyKeymap,
+							...foldKeymap,
 							{ key: "Tab", run: acceptCompletion },
 							indentWithTab,
 							...defaultKeymap,

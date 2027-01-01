@@ -1,4 +1,8 @@
-import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
+import {
+	ensureSyntaxTree,
+	foldedRanges,
+	syntaxTree,
+} from "@codemirror/language";
 import {
 	EditorState,
 	type Extension,
@@ -20,6 +24,7 @@ import { HEADING_SIZES } from "@/components/chapterHeading";
 import { citedKeys, withNumbers } from "./citing";
 import { closestNode } from "./closestNode";
 import { LIST_ITEM_PADDING_PX } from "./editorTheme";
+import { foldAt, foldToggle } from "./folds";
 import { FOOTNOTE_ID, footnoteMark, footnotesOf } from "./footnotes";
 import {
 	moduleCodeOf,
@@ -391,7 +396,8 @@ function createPreview(
 
 			if (name === "ModuleCode") {
 				blocks.push({ from, to, style: "Paragraph" });
-				addLineClass(node, "cm-source");
+				addLineClass(node, "cm-module-code");
+				if (foldAt(state, from)) decorations.push(foldToggle(state, from));
 				return false;
 			}
 
@@ -688,6 +694,7 @@ export function livePreview(
 			const isDragging = state.field(isPointerDown) && !docChanged;
 			if (isDragging) return value;
 
+			const hasNewFolds = foldedRanges(startState) !== foldedRanges(state);
 			const hasNewGaps = startState.field(blockGaps) !== state.field(blockGaps);
 			const isReleased = startState.field(isPointerDown);
 			const isStale =
@@ -696,6 +703,7 @@ export function livePreview(
 				isFirstEdit ||
 				hasNewTree ||
 				isReleased ||
+				hasNewFolds ||
 				hasNewGaps;
 
 			return isStale

@@ -1,6 +1,8 @@
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
+import FoldedUrl from "@/assets/dropdown.svg";
+import UnfoldedUrl from "@/assets/dropdown-open.svg";
 import MarkerUrl from "@/assets/marker.svg";
 
 export const BAR_HEIGHT_PX = 48;
@@ -114,6 +116,33 @@ const theme = EditorView.theme({
 		fontSize: "1rem",
 		fontWeight: "300",
 		lineHeight: "1.55",
+	},
+	".cm-module-code": {
+		position: "relative",
+		paddingLeft: "1.25rem",
+		fontFamily: "var(--font-code)",
+		fontSize: "1rem",
+		fontWeight: "300",
+		lineHeight: "1.55",
+	},
+	".cm-module-code > .cm-fold-mark": { position: "absolute", left: "0" },
+	".cm-foldGutter .cm-gutterElement": { paddingRight: "0.375rem" },
+	".cm-fold-mark": {
+		height: "1lh",
+		width: "1rem",
+		background: `url("${UnfoldedUrl}") no-repeat center`,
+		cursor: "pointer",
+	},
+	".cm-fold-mark[aria-expanded=false]": {
+		backgroundImage: `url("${FoldedUrl}")`,
+	},
+	".cm-foldPlaceholder": {
+		margin: "0",
+		padding: "0 0.25rem",
+		border: "none",
+		borderRadius: "4px",
+		backgroundColor: "var(--color-surface-2)",
+		color: "var(--color-ink-soft)",
 	},
 	".cm-list-bullet, .cm-list-number": {
 		display: "inline-block",
