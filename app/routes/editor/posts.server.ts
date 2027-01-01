@@ -10,10 +10,12 @@ import {
 import { basename, extname } from "node:path";
 import { createProcessor, evaluate } from "@mdx-js/mdx";
 import * as jsxRuntime from "react/jsx-runtime";
+import { redirect } from "react-router";
 import { libraryOf } from "../../../citations.ts";
 import { mdxOptions } from "../../../mdxOptions.ts";
 import { METADATA_PATTERN } from "../../../publishedPosts.ts";
-import { HIDDEN_LINE, postFile } from "./postFile.ts";
+import { postFile, withMetadata } from "./postFile.ts";
+import { type PostPage, pageUrl } from "./postPages.ts";
 import { unwrapProse, wrapProse } from "./prose.server.ts";
 import { runProblem, type ShownText } from "./runProblem.server.ts";
 import { slugOf } from "./slug.ts";
@@ -35,6 +37,7 @@ export interface SavedPost {
 export interface OpenPost {
 	post: Post;
 	saved: SavedPost | null;
+	fileText: string | null;
 }
 
 const IMAGE_EXTENSIONS = [
@@ -49,6 +52,12 @@ const IMAGE_EXTENSIONS = [
 const URI_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const mdxProcessor = createProcessor(mdxOptions);
+
+declare global {
+	var movedPosts: Map<string, string> | undefined;
+}
+globalThis.movedPosts ??= new Map();
+const moves = globalThis.movedPosts;
 
 export const refusal = (message: string, status = 409) =>
 	Response.json({ message }, { status });
@@ -92,6 +101,7 @@ export const newPost = (): OpenPost => ({
 		body: "",
 	},
 	saved: null,
+	fileText: null,
 });
 
 async function readMetadataOrFail(text: string) {
@@ -102,7 +112,12 @@ async function readMetadataOrFail(text: string) {
 
 	try {
 		const { metadata } = await evaluate(header, jsxRuntime);
-		const { title, description, date, hidden } = metadata as BlogMetadata;
+		const {
+			title,
+			description,
+			date,
+			hidden = false,
+		} = metadata as BlogMetadata;
 		const isComplete =
 			typeof title === "string" && typeof description === "string";
 		if (!isComplete) throw new Error("a title or a description is missing");
@@ -115,7 +130,7 @@ async function readMetadataOrFail(text: string) {
 
 export async function parseFile(uri: string, text: string): Promise<Post> {
 	const metadata = await readMetadataOrFail(text);
-	const { header, title, description, date, hidden = false } = metadata;
+	const { header, title, description, date, hidden } = metadata;
 
 	const source = text.slice(header.length).trimEnd();
 	const body = await parseMdxOrFail(source, uri && postPath(uri))
@@ -125,10 +140,17 @@ export async function parseFile(uri: string, text: string): Promise<Post> {
 	return { uri, title, description, date, hidden, body };
 }
 
-export async function openPost(uri: string): Promise<OpenPost> {
+export async function openPost(uri: string, page: PostPage): Promise<OpenPost> {
+	const movedUri = existsSync(postPath(uri)) ? undefined : moves.get(uri);
+	if (movedUri) throw redirect(pageUrl(page, movedUri));
+
 	const { text, revision } = readPostOrFail(uri);
 
-	return { post: await parseFile(uri, text), saved: { uri, revision } };
+	return {
+		post: await parseFile(uri, text),
+		saved: { uri, revision },
+		fileText: null,
+	};
 }
 
 async function checkRuns(text: string, path: string, shown: ShownText) {
@@ -160,7 +182,10 @@ function writePost(
 	if (isMoved && existsSync(library)) renameSync(library, libraryOf(path));
 
 	writeFileSync(path, text);
-	if (saved && isMoved) rmSync(savedPath);
+	if (saved && isMoved) {
+		rmSync(savedPath);
+		moves.set(saved.uri, uri);
+	}
 
 	return { uri, revision: readPostOrFail(uri).revision };
 }
@@ -179,21 +204,17 @@ export async function saveFile(
 	text: string,
 	saved: SavedPost | null,
 ) {
-	await readMetadataOrFail(text);
+	const { header, ...metadata } = await readMetadataOrFail(text);
 	const savedPath = postPath(saved?.uri ?? uri);
 	const tree = await parseMdxOrFail(text, savedPath);
 	await checkRuns(text, savedPath, { source: text, tree });
 
-	return writePost(uri, text, saved);
+	return { ...writePost(uri, text, saved), metadata };
 }
 
 export function setHidden(uri: string, hidden: boolean): SavedPost {
 	const { text } = readPostOrFail(uri);
-	const visible = text.replace(METADATA_PATTERN, (metadata) =>
-		metadata.replace(/^\s*hidden:.*\n/m, ""),
-	);
-	const next = hidden ? visible.replace(/^\}/m, `${HIDDEN_LINE}}`) : visible;
-	writeFileSync(postPath(uri), next);
+	writeFileSync(postPath(uri), withMetadata(text, { hidden }));
 
 	return { uri, revision: readPostOrFail(uri).revision };
 }

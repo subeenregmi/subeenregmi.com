@@ -19,8 +19,12 @@ import { bibtexLanguage, entryTemplates } from "./bibtex";
 import { codeOnlyTheme, editorTheme } from "./editorTheme";
 import { fetchJsonOrFail } from "./fetchJson";
 import { RenderedMdx } from "./mdxBlock";
+import { openPostUri } from "./openPost";
 import { isPaper } from "./paperSource";
 import { readLibrary } from "./papers.server";
+import PostHeader from "./postHeader";
+import { openPost } from "./posts.server";
+import { SAVED, usePost } from "./usePost";
 
 const SAVE_DELAY_MS = 500;
 const KEY_PATTERN = /^@\w+\s*\{\s*([^,\s]+)/gm;
@@ -29,7 +33,10 @@ export const meta: Route.MetaFunction = () => [
 	{ title: "references | subeen regmi" },
 ];
 
-export const loader = ({ params }: Route.LoaderArgs) => readLibrary(params.uri);
+export const loader = async ({ params: { uri } }: Route.LoaderArgs) => ({
+	opened: await openPost(uri, "refs"),
+	library: readLibrary(uri),
+});
 
 const keysOf = (bibtex: string) =>
 	[...bibtex.matchAll(KEY_PATTERN)].map(([, key]) => key);
@@ -49,13 +56,13 @@ function showEntry(view: EditorView, key: string) {
 }
 
 export default function ReferencesPage({
-	loaderData,
-	params: { uri },
+	loaderData: { opened, library },
 }: Route.ComponentProps) {
+	const { post, change, openAfterSave, ...header } = usePost(opened, "refs");
 	const container = useRef<HTMLDivElement>(null);
 	const editor = useRef<EditorView>(null);
-	const [bibtex, setBibtex] = useState(loaderData.bibtex);
-	const [saved, setSaved] = useState(loaderData);
+	const [bibtex, setBibtex] = useState(library.bibtex);
+	const [saved, setSaved] = useState(library);
 	const [status, setStatus] = useState("");
 	const [saveProblem, setSaveProblem] = useState("");
 	const [isInBrowser, setIsInBrowser] = useState(false);
@@ -71,7 +78,10 @@ export default function ReferencesPage({
 			if (!isOwnLine || !isLink) return false;
 
 			setStatus("looking it up");
-			fetchJsonOrFail(`/api/papers/${uri}`, { method: "PUT", body: text })
+			fetchJsonOrFail(`/api/papers/${openPostUri()}`, {
+				method: "PUT",
+				body: text,
+			})
 				.then(({ key, entry }) => {
 					if (entry) view.dispatch({ changes: { from, to, insert: entry } });
 					showEntry(view, key);
@@ -85,7 +95,7 @@ export default function ReferencesPage({
 	useEffect(() => {
 		const view = new EditorView({
 			parent: container.current ?? undefined,
-			doc: loaderData.bibtex,
+			doc: library.bibtex,
 			extensions: [
 				editorTheme,
 				codeOnlyTheme,
@@ -116,51 +126,53 @@ export default function ReferencesPage({
 		return () => view.destroy();
 	}, []);
 
+	const isSaved = bibtex === saved.bibtex;
+
+	const saveLibrary = async () => {
+		if (isSaved) return true;
+
+		try {
+			const url = `/api/library/${openPostUri()}`;
+			const body = JSON.stringify({ bibtex, revision: saved.revision });
+			const { revision } = await fetchJsonOrFail(url, { method: "PUT", body });
+			setSaved({ bibtex, revision });
+			setStatus(SAVED);
+			return true;
+		} catch (error) {
+			setSaveProblem(`not saved, ${(error as Error).message}`);
+			return false;
+		}
+	};
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a save starts only when the text changes
 	useEffect(() => {
-		if (bibtex === saved.bibtex) {
+		if (isSaved) {
 			setSaveProblem("");
 			return;
 		}
 
-		const timer = setTimeout(() => {
-			const body = JSON.stringify({ bibtex, revision: saved.revision });
-			fetchJsonOrFail(`/api/library/${uri}`, { method: "PUT", body })
-				.then(({ revision }) => {
-					setSaved({ bibtex, revision });
-					setStatus("saved");
-				})
-				.catch(({ message }) => setSaveProblem(`not saved, ${message}`));
-		}, SAVE_DELAY_MS);
+		const timer = setTimeout(saveLibrary, SAVE_DELAY_MS);
 		return () => clearTimeout(timer);
-	}, [uri, bibtex, saved]);
+	}, [bibtex, saved]);
 
 	useBeforeUnload((event) => {
-		if (bibtex !== saved.bibtex) event.preventDefault();
+		if (!isSaved) event.preventDefault();
 	});
 
 	const keys = keysOf(saved.bibtex);
 
 	return (
 		<BlogLayout>
-			<h1 className="text-3xl/8.5 md:text-[3.25rem]/13 font-bold">
-				references
-			</h1>
-			<div className="sticky top-0 z-10 mt-1 py-2 bg-page flex flex-wrap md:flex-nowrap items-baseline gap-x-4 font-code text-sm text-ink-muted">
-				<a
-					href={`/editor/${uri}`}
-					className="shrink-0 hover:text-ink underline underline-offset-[2.5px]"
-				>
-					← back to post
-				</a>
-				<a href="/blogs" className="hover:text-ink-soft">
-					blogs
-				</a>
-				<span className="grow shrink-0 text-ink-soft">blogs/{uri}.bib</span>
-				<output className="min-w-0 truncate" title={saveProblem || status}>
-					{saveProblem || status}
-				</output>
-			</div>
-			<hr className="mt-4 mb-6" />
+			<PostHeader
+				page="refs"
+				post={post}
+				status={status || header.status}
+				problem={saveProblem || header.saveProblem}
+				onChange={change}
+				onOpen={async (page) => {
+					if (await saveLibrary()) openAfterSave(page);
+				}}
+			/>
 			<div ref={container} />
 			{isInBrowser && keys.length > 0 && (
 				// biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: the same entries are in the editor above

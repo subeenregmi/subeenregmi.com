@@ -1,22 +1,23 @@
 import { data } from "react-router";
-import { blogComponents } from "@/blogComponents.tsx";
 import { blogs } from "@/blogs.ts";
 import BlogLayout from "@/components/blogLayout.tsx";
-import { markdownComponents, PROSE_CLASS } from "@/components/md.tsx";
+import PostContent from "@/components/postContent.tsx";
 import Title from "@/components/title.tsx";
-import BackToEditor from "../editor/backToEditor.tsx";
-import type { Route } from "./+types/blog.tsx";
 
 const SOURCE_URL =
 	"https://github.com/subeenregmi/subeenregmi.com/blob/main/blogs";
 
-export async function loader({ params }: Route.LoaderArgs) {
+interface PostArgs {
+	params: { uri: string };
+}
+
+export async function loader({ params }: PostArgs) {
 	if (!Object.hasOwn(blogs, params.uri)) {
 		throw data("Blog not found", { status: 404 });
 	}
 }
 
-export const meta: Route.MetaFunction = ({ params }) => {
+export const meta = ({ params }: PostArgs) => {
 	const { title, description } = blogs[params.uri].metadata;
 
 	return [
@@ -25,24 +26,19 @@ export const meta: Route.MetaFunction = ({ params }) => {
 	];
 };
 
-export default function Blog({ params }: Route.ComponentProps) {
-	const { default: Content, metadata } = blogs[params.uri];
+export default function Blog({ params }: PostArgs) {
+	const { metadata } = blogs[params.uri];
 
-	const source = import.meta.env.DEV
-		? { label: "edit this post", url: `/editor/${params.uri}` }
-		: {
-				label: "view this post on github",
-				url: `${SOURCE_URL}/${params.uri}.mdx`,
-			};
+	const source = {
+		label: "view this post on github",
+		url: `${SOURCE_URL}/${params.uri}.mdx`,
+	};
 
 	return (
 		<BlogLayout source={source}>
-			{import.meta.env.DEV && <BackToEditor uri={params.uri} />}
 			<Title title={metadata.title} />
 			<hr className="my-6" />
-			<div className={PROSE_CLASS}>
-				<Content components={{ ...markdownComponents, ...blogComponents }} />
-			</div>
+			<PostContent uri={params.uri} />
 		</BlogLayout>
 	);
 }

@@ -5,7 +5,7 @@ import {
 	route,
 } from "@react-router/dev/routes";
 
-const editorRoutes = import.meta.env.DEV
+const blogRoutes = import.meta.env.DEV
 	? [
 			layout("routes/editor/ownOrigin.ts", [
 				route("editor/:uri?", "routes/editor/editor.tsx"),
@@ -18,14 +18,17 @@ const editorRoutes = import.meta.env.DEV
 				route("api/references/:uri?", "routes/editor/references.ts"),
 				route("api/syntax", "routes/editor/syntax.ts"),
 				route("images", "routes/editor/images.ts"),
+				route("blogs", "routes/editor/blogsPage.tsx"),
+				route("blog/:uri", "routes/editor/viewPage.tsx"),
 			]),
 		]
-	: [];
+	: [
+			route("blogs", "routes/blogs/blogs.tsx"),
+			route("blog/:uri", "routes/blog/blog.tsx"),
+		];
 
 export default [
 	index("index.tsx"),
 	route("whoami", "routes/whoami/whoami.tsx"),
-	route("blogs", "routes/blogs/blogs.tsx"),
-	route("blog/:uri", "routes/blog/blog.tsx"),
-	...editorRoutes,
+	...blogRoutes,
 ] satisfies RouteConfig;

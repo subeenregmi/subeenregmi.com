@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
+import { titleIn, withMetadata } from "../app/routes/editor/postFile.ts";
 
 const SITE_FILES = [
 	"app",
@@ -380,7 +381,12 @@ two.
 	const file = await sendTestRequest(url, "GET");
 	const post = await sendTestRequest(url, "POST", JSON.stringify({ text }));
 
-	assert.equal(written.status, 200);
+	assert.deepEqual(written.result.metadata, {
+		title: "Own title",
+		description: "Own words",
+		date: "2021-04-05",
+		hidden: true,
+	});
 	assert.equal(readTestFile("blogs/test-file.mdx"), text);
 	assert.equal(file.result.text, text);
 	assert.deepEqual(post.result, {
@@ -533,19 +539,81 @@ test("the reference file refuses an edit that loses or breaks an entry", async (
 	assert.equal(readTestFile("blogs/test-citing.bib"), bibtex);
 });
 
-test("the reference page and the post page lead back to the editor", async () => {
-	await saveTestPost("test-back", { body: "text" });
+test("every page of a post has the same links, with its own one marked", async () => {
+	await saveTestPost("test-links");
+	const urls = {
+		blogs: "/blogs?post=test-links",
+		refs: "/references/test-links",
+		edit: "/editor/test-links",
+		code: "/editor/test-links?code",
+		view: "/blog/test-links",
+	};
+	const linksOn = async (url: string) => {
+		const html = await (await fetch(`${testUrl}${url}`)).text();
+		const links = [
+			...html.matchAll(/<a href="([^"]+)"( aria-current="page")?[^>]*>(\w+)</g),
+		];
+		const marked = links
+			.filter(([, , mark]) => mark)
+			.map(([, , , name]) => name);
+		const pages = links.filter(([, , , name]) => name in urls);
 
-	const editor = await fetch(`${testUrl}/editor/test-back`);
-	const [, url] =
-		(await editor.text()).match(/href="(\/references[^"]*)"/) ?? [];
-	const references = await fetch(`${testUrl}${url}`);
-	const post = await fetch(`${testUrl}/blog/test-suggested`);
+		return {
+			marked,
+			urls: Object.fromEntries(pages.map(([, to, , name]) => [name, to])),
+		};
+	};
+	await setTimeout(WATCH_MS);
 
-	assert.match(await references.text(), /href="\/editor\/test-back"/);
-	assert.match(
-		await post.text(),
-		/href="\/editor\/test-suggested"[^>]*>← back to editor</,
+	for (const [name, url] of Object.entries(urls)) {
+		assert.deepEqual(await linksOn(url), { marked: [name], urls });
+	}
+});
+
+test("the old address of a moved post leads to the new one", async () => {
+	const { result: saved } = await saveTestPost("test-old-address");
+	await saveTestPost("test-new-address", {}, saved);
+
+	const response = await fetch(`${testUrl}/blog/test-old-address`, {
+		redirect: "manual",
+	});
+
+	assert.equal(response.headers.get("location"), "/blog/test-new-address");
+});
+
+test("the header changes only its own values in the file", () => {
+	const file = `export const metadata = {
+    title: "It's \\"old\\"", // mine
+    description: 'Old', mood: "calm",
+    date: new Date("2021-04-05")
+}
+
+title: 'x', hidden: true,
+`;
+
+	const changed = withMetadata(file, {
+		title: "Bob's \\ new",
+		description: "New",
+		date: "2024-05-06",
+		hidden: true,
+	});
+
+	assert.equal(
+		changed,
+		`export const metadata = {
+    title: 'Bob\\'s \\\\ new', // mine
+    description: 'New', mood: "calm",
+    date: new Date(Date.UTC(2024, 4, 6)),
+    hidden: true,
+}
+
+title: 'x', hidden: true,
+`,
+	);
+	assert.equal(titleIn(changed), "Bob's \\ new");
+	assert.equal(
+		withMetadata(changed, { hidden: false }),
+		changed.replace("    hidden: true,\n}", "}"),
 	);
 });
 
