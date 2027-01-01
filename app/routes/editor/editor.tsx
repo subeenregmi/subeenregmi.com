@@ -74,6 +74,7 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 	const [post, setPost] = useState<Post>(loaderData.post);
 	const [status, setStatus] = useState("");
 	const [problem, setProblem] = useState("");
+	const [saveProblem, setSaveProblem] = useState("");
 	const [isCodeOnly, setIsCodeOnly] = useState(false);
 
 	const savedPost = useRef<Post>(post);
@@ -84,11 +85,14 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 	const followsTitle = isNewPost && post.uri === slugOf(post.title);
 	const referencesUrl = `/references/${post.uri}`;
 
+	const isSaved = () =>
+		JSON.stringify(savedPost.current) === JSON.stringify(post);
+
 	const save = () => {
 		saving.current = saving.current
 			.catch(() => {})
 			.then(async () => {
-				if (savedPost.current === post) return;
+				if (isSaved()) return;
 
 				if (post.uri === "") throw new Error("the post needs a title");
 
@@ -100,13 +104,14 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 
 				window.history.replaceState(null, "", `/editor/${post.uri}`);
 				setStatus("saved");
+				setSaveProblem("");
 			});
 
 		return saving.current;
 	};
 
 	const showProblem = ({ message }: Error) =>
-		setStatus(`not saved, ${message}`);
+		setSaveProblem(`not saved, ${message}`);
 
 	const openAfterSave = (url: string) => {
 		save()
@@ -121,15 +126,20 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a save starts only when the post changes
 	useEffect(() => {
-		if (savedPost.current === post) return;
+		if (isSaved()) {
+			setSaveProblem("");
+			return;
+		}
 
 		const timer = setTimeout(() => save().catch(showProblem), SAVE_DELAY_MS);
 		return () => clearTimeout(timer);
 	}, [post]);
 
 	useBeforeUnload((event) => {
-		if (savedPost.current !== post) event.preventDefault();
+		if (!isSaved()) event.preventDefault();
 	});
+
+	const message = problem || saveProblem || status;
 
 	return (
 		<BlogLayout>
@@ -186,8 +196,8 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 						if (target.value) setPost({ ...post, date: target.value });
 					}}
 				/>
-				<output className="min-w-0 truncate" title={problem || status}>
-					{problem || status}
+				<output className="min-w-0 truncate" title={message}>
+					{message}
 				</output>
 				<VisibilityToggle
 					isHidden={post.hidden}

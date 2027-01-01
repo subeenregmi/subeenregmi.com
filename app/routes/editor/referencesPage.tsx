@@ -57,6 +57,7 @@ export default function ReferencesPage({
 	const [bibtex, setBibtex] = useState(loaderData.bibtex);
 	const [saved, setSaved] = useState(loaderData);
 	const [status, setStatus] = useState("");
+	const [saveProblem, setSaveProblem] = useState("");
 	const [isInBrowser, setIsInBrowser] = useState(false);
 
 	const showProblem = ({ message }: Error) => setStatus(message);
@@ -116,7 +117,10 @@ export default function ReferencesPage({
 	}, []);
 
 	useEffect(() => {
-		if (bibtex === saved.bibtex) return;
+		if (bibtex === saved.bibtex) {
+			setSaveProblem("");
+			return;
+		}
 
 		const timer = setTimeout(() => {
 			const body = JSON.stringify({ bibtex, revision: saved.revision });
@@ -125,7 +129,7 @@ export default function ReferencesPage({
 					setSaved({ bibtex, revision });
 					setStatus("saved");
 				})
-				.catch(({ message }) => setStatus(`not saved, ${message}`));
+				.catch(({ message }) => setSaveProblem(`not saved, ${message}`));
 		}, SAVE_DELAY_MS);
 		return () => clearTimeout(timer);
 	}, [uri, bibtex, saved]);
@@ -141,7 +145,7 @@ export default function ReferencesPage({
 			<h1 className="text-3xl/8.5 md:text-[3.25rem]/13 font-bold">
 				references
 			</h1>
-			<div className="sticky top-0 z-10 mt-1 py-2 bg-page flex flex-wrap items-baseline gap-x-4 font-code text-sm text-ink-muted">
+			<div className="sticky top-0 z-10 mt-1 py-2 bg-page flex flex-wrap md:flex-nowrap items-baseline gap-x-4 font-code text-sm text-ink-muted">
 				<a
 					href={`/editor/${uri}`}
 					className="hover:text-ink underline underline-offset-[2.5px]"
@@ -151,8 +155,10 @@ export default function ReferencesPage({
 				<a href="/blogs" className="hover:text-ink-soft">
 					blogs
 				</a>
-				<span className="grow text-ink-soft">blogs/{uri}.bib</span>
-				<output>{status}</output>
+				<span className="grow shrink-0 text-ink-soft">blogs/{uri}.bib</span>
+				<output className="min-w-0 truncate" title={saveProblem || status}>
+					{saveProblem || status}
+				</output>
 			</div>
 			<hr className="mt-4 mb-6" />
 			<div ref={container} />
