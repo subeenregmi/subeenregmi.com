@@ -77,6 +77,15 @@ async function sendTestRequest(path: string, method: string, body?: BodyInit) {
 	return { status: response.status, result: await response.json() };
 }
 
+async function importTestModule<Module>(name: string) {
+	const { module } = await runnerImport<Module>(`/app/routes/editor/${name}`, {
+		configFile: false,
+		resolve: { tsconfigPaths: true },
+	});
+
+	return module;
+}
+
 const testPost = (changes: object = {}) => ({
 	title: "Bob's post",
 	description: "A test post.",
@@ -704,10 +713,7 @@ title: 'x', hidden: true,
 
 test("bold keeps the lines around the selected lines", async () => {
 	type Emphasis = typeof import("../app/routes/editor/emphasis.ts");
-	const { module } = await runnerImport<Emphasis>(
-		"/app/routes/editor/emphasis.ts",
-		{ configFile: false, resolve: { tsconfigPaths: true } },
-	);
+	const { toggleStars } = await importTestModule<Emphasis>("emphasis.ts");
 	const doc = "First.\n\nSecond line.\n\n- third\n\nLast.";
 	const selection = {
 		anchor: doc.indexOf("Second"),
@@ -716,7 +722,7 @@ test("bold keeps the lines around the selected lines", async () => {
 	const state = EditorState.create({ doc, selection, extensions: markdown() });
 
 	let changed = state;
-	module.toggleStars(2)({
+	toggleStars(2)({
 		state,
 		dispatch: (transaction) => {
 			changed = transaction.state;
@@ -727,6 +733,24 @@ test("bold keeps the lines around the selected lines", async () => {
 		changed.doc.toString(),
 		"First.\n\n**Second line.**\n\n- **third**\n\nLast.",
 	);
+});
+
+test("only citations that the post page shows get a number", async () => {
+	type Citing = typeof import("../app/routes/editor/citing.ts");
+	type Syntax = typeof import("../app/routes/editor/markdownSyntax.ts");
+	const { citedKeys } = await importTestModule<Citing>("citing.ts");
+	const { mdxSyntax } = await importTestModule<Syntax>("markdownSyntax.ts");
+	const doc = [
+		'export const note = "\\\\cite{exported}";',
+		"{/* \\cite{commented} */} `\\cite{code}` $\\cite{math}$",
+		'<Box label="\\cite{attribute}">Words \\cite{second, first}.</Box>',
+		"End \\cite{first} \\cite{third}.",
+	].join("\n\n");
+
+	const extensions = markdown({ extensions: mdxSyntax });
+	const state = EditorState.create({ doc, extensions });
+
+	assert.deepEqual(citedKeys(state), ["second", "first", "third"]);
 });
 
 test("the editor suggests a component's props, its classes and its imports", async () => {
