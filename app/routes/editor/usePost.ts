@@ -6,6 +6,7 @@ import type { OpenPost, Post } from "./posts.server";
 import { slugOf } from "./slug";
 
 export const SAVED = "saved";
+export const NOT_READ = 503;
 const NOT_FOUND = 404;
 const SAVE_DELAY_MS = 500;
 const PAGE_CHECK_MS = 100;
@@ -14,7 +15,7 @@ const MAX_PAGE_CHECKS = 50;
 async function waitUntilServed(url: string) {
 	for (let check = 0; check < MAX_PAGE_CHECKS; check++) {
 		const { status } = await fetch(url, { headers: { Accept: "text/html" } });
-		if (status !== NOT_FOUND) break;
+		if (status !== NOT_FOUND && status !== NOT_READ) break;
 
 		await new Promise((resolve) => setTimeout(resolve, PAGE_CHECK_MS));
 	}

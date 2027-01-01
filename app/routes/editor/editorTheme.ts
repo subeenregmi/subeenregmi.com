@@ -162,6 +162,14 @@ const theme = EditorView.theme({
 		fontSize: "0.95em",
 		fontWeight: "700",
 	},
+	".cm-panels": {
+		borderColor: "var(--color-line)",
+		backgroundColor: "var(--color-surface-1)",
+		color: "var(--color-ink)",
+		fontFamily: "var(--font-code)",
+		fontSize: "0.875rem",
+	},
+	".cm-selectionMatch": { backgroundColor: "var(--color-surface-2)" },
 	"& .references > li, & [data-footnotes] li, & figcaption": {
 		cursor: "pointer",
 	},
@@ -196,6 +204,13 @@ const theme = EditorView.theme({
 		border: "1px solid var(--color-ink-muted)",
 		borderRadius: "2px",
 		verticalAlign: "-0.05rem",
+	},
+	".cm-kind": {
+		display: "inline-block",
+		width: "0.7rem",
+		marginRight: "0.375rem",
+		color: "var(--color-ink-muted)",
+		textAlign: "center",
 	},
 	".cm-formula": { padding: "0.5rem 1rem" },
 	".cm-completionInfo img": { maxWidth: "12rem", maxHeight: "8rem" },

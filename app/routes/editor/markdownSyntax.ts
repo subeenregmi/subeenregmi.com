@@ -1,10 +1,25 @@
 import { jsxLanguage } from "@codemirror/lang-javascript";
 import { foldNodeProp, StreamLanguage } from "@codemirror/language";
 import { stexMath } from "@codemirror/legacy-modes/mode/stex";
+import { EditorState, Prec } from "@codemirror/state";
 import { parseMixed } from "@lezer/common";
 import type { MarkdownConfig } from "@lezer/markdown";
+import { closestNode } from "./closestNode";
+
+export const VOID_ELEMENTS = [
+	"br",
+	"col",
+	"embed",
+	"hr",
+	"img",
+	"input",
+	"source",
+	"track",
+	"wbr",
+];
 
 export const FORMULAS = ["BlockMath", "InlineMath"];
+const JSX_NODES = ["Expression", "ModuleCode", "OpenTag"];
 
 const latex = StreamLanguage.define(stexMath);
 
@@ -17,15 +32,25 @@ const FOOTNOTE_DEFINITION_PATTERN = /^\[\^[^\]\s]+\]:/;
 const INDENTED_PATTERN = /^(?: {4}|\t)/;
 const INLINE_MATH_PATTERN = /^(\$+)[^$]+\1(?!\$)/;
 
+const BRACES = Array.from({ length: 4 }).reduce<string>(
+	(inner) => `\\{(?:[^{}]|${inner})*\\}`,
+	"(?!)",
+);
+export const TAG = `<(/?)([A-Za-z][\\w.-]*)(?:"[^"]*"|'[^']*'|${BRACES}|[^<>"'{}])*>`;
+const OPEN_TAG_PATTERN = new RegExp(`^(?!</)${TAG}`);
+const EXPRESSION_PATTERN = new RegExp(`^${BRACES}`);
+
 const hasOpenBracket = (code: string) =>
 	(code.match(/[([{]/g)?.length ?? 0) > (code.match(/[)\]}]/g)?.length ?? 0);
 
 export const mdxSyntax: MarkdownConfig = {
-	remove: ["IndentedCode"],
-	props: [foldNodeProp.add({ ModuleCode: () => null })],
+	remove: ["HTMLBlock", "IndentedCode"],
+	props: [foldNodeProp.add({ ModuleCode: () => null, Paragraph: () => null })],
 	wrap: parseMixed(({ name, from, to }) => {
 		const overlay = [{ from, to }];
-		if (name === "ModuleCode") return { parser: jsxLanguage.parser, overlay };
+		if (JSX_NODES.includes(name)) {
+			return { parser: jsxLanguage.parser, overlay };
+		}
 
 		return FORMULAS.includes(name) ? { parser: latex.parser, overlay } : null;
 	}),
@@ -33,6 +58,8 @@ export const mdxSyntax: MarkdownConfig = {
 		{ name: "ModuleCode", block: true },
 		{ name: "BlockMath", block: true },
 		{ name: "FootnoteDefinition", block: true },
+		"Expression",
+		"OpenTag",
 		"InlineMath",
 		"Citation",
 		"FootnoteReference",
@@ -117,6 +144,32 @@ export const mdxSyntax: MarkdownConfig = {
 	],
 	parseInline: [
 		{
+			name: "OpenTag",
+			before: "HTMLTag",
+			parse(context, _, start) {
+				const text = context.slice(start, context.end);
+				const length = text.match(OPEN_TAG_PATTERN)?.[0].length;
+				if (!length) return -1;
+
+				return context.addElement(
+					context.elt("OpenTag", start, start + length),
+				);
+			},
+		},
+		{
+			name: "Expression",
+			before: "Escape",
+			parse(context, _, start) {
+				const text = context.slice(start, context.end);
+				const length = text.match(EXPRESSION_PATTERN)?.[0].length;
+				if (!length) return -1;
+
+				return context.addElement(
+					context.elt("Expression", start, start + length),
+				);
+			},
+		},
+		{
 			name: "FootnoteReference",
 			before: "Link",
 			parse(context, _, start) {
@@ -158,14 +211,7 @@ export const mdxSyntax: MarkdownConfig = {
 	],
 };
 
-const BRACES = Array.from({ length: 4 }).reduce<string>(
-	(inner) => `\\{(?:[^{}]|${inner})*\\}`,
-	"(?!)",
-);
-const TAG_PATTERN = new RegExp(
-	`<(/?)[A-Za-z][\\w.-]*(?:"[^"]*"|'[^']*'|${BRACES}|[^<>"'{}])*>`,
-	"y",
-);
+const TAG_PATTERN = new RegExp(TAG, "y");
 
 export function tagEnd(text: string, start: number) {
 	let openTags = 0;
@@ -191,3 +237,13 @@ export function tagEnd(text: string, start: number) {
 
 	return null;
 }
+
+const mdxComment = { commentTokens: { block: { open: "{/*", close: "*/}" } } };
+
+export const mdxComments = Prec.high(
+	EditorState.languageData.of((state, position) => {
+		const nested = ["Expression", "FencedCode", "ModuleCode"];
+
+		return closestNode(state, position, 1, nested) ? [] : [mdxComment];
+	}),
+);

@@ -17,34 +17,24 @@ import { fetchJsonOrFail } from "./fetchJson";
 import { headings } from "./headings";
 import { fetchReferences, fetchSyntax, type References } from "./hints";
 import { folderOf, openTagAt } from "./jsx";
+import { unlessFixing } from "./languageActions";
 import { startTagHelp } from "./languageClient";
 import {
-	colorSquares,
 	completeCode,
 	isImported,
-	LOWEST_BOOST,
 	PROPERTY,
 	showComponent,
+	suggestionLooks,
 } from "./languageCompletions";
-import { FORMULAS } from "./markdownSyntax";
+import { FORMULAS, VOID_ELEMENTS } from "./markdownSyntax";
 import { isPaper } from "./paperSource";
 
-const MODULE_CODE = ["ModuleCode"];
+const LOWEST_BOOST = -99;
+const MODULE_CODE = ["Expression", "ModuleCode"];
 const CODE_NODES = ["FencedCode", "InlineCode", ...MODULE_CODE];
 const CHECK_MS = 100;
 const MAX_CHECKS = 50;
 const TAG_START_PATTERN = /<\w*$/;
-const VOID_ELEMENTS = [
-	"br",
-	"col",
-	"embed",
-	"hr",
-	"img",
-	"input",
-	"source",
-	"track",
-	"wbr",
-];
 const FENCE = "```";
 
 const ONE_ARGUMENT_COMMANDS =
@@ -403,8 +393,7 @@ export const completions = (
 ) => [
 	reopenAfterDelete,
 	autocompletion({
-		icons: false,
-		addToOptions: colorSquares,
+		...suggestionLooks,
 		override: [
 			completeLanguage,
 			completeModuleCode,
@@ -414,6 +403,6 @@ export const completions = (
 			outsideCode(completeEnvironment),
 			outsideCode(completeReference),
 			outsideCode(completePaper(onProblem)),
-		],
+		].map(unlessFixing),
 	}),
 ];

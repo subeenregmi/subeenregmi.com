@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import mdx from "@mdx-js/rollup";
 import { reactRouter } from "@react-router/dev/vite";
 import tailwindcss from "@tailwindcss/vite";
@@ -20,15 +21,23 @@ const unstoredPages: Plugin = {
 const unbrokenTyping: Plugin = {
 	name: "unbroken-typing",
 	apply: "serve",
+	enforce: "pre",
 	hotUpdate({ file, modules }) {
 		const isWritten =
 			/\.(?:bib|mdx)$/.test(file) || file.includes("/app/components/blog/");
 		if (!isWritten) return;
 
 		const post = file.replace(/\.bib$/, ".mdx");
-		const posts = this.environment.moduleGraph.getModulesByFile(post) ?? [];
-		const changed = file === post ? modules : [...posts];
-		return changed.filter(({ importers }) => importers.size > 0);
+		const { moduleGraph } = this.environment;
+		const posts = moduleGraph.getModulesByFile(post) ?? [];
+		const styles = moduleGraph.getModulesByFile(resolve("app/app.css")) ?? [];
+		const changed = (file === post ? modules : [...posts]).filter(
+			({ importers }) => importers.size > 0,
+		);
+
+		const isOnlyScanned =
+			changed.length > 0 && changed.every(({ type }) => type === "asset");
+		return isOnlyScanned ? [...changed, ...styles] : changed;
 	},
 };
 

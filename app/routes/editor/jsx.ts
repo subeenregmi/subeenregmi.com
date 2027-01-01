@@ -1,17 +1,21 @@
-import { ensureSyntaxTree } from "@codemirror/language";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { type EditorState, Text } from "@codemirror/state";
 import { blogComponents } from "@/blogComponents";
 import { closestNode } from "./closestNode";
 import { FORMULAS, tagEnd } from "./markdownSyntax";
 
-const TAG_START_PATTERN = /<[A-Za-z]/g;
+const START_PATTERN = /<[A-Za-z]|\{/g;
 const OPEN_TAG_PATTERN = /<(?:[A-Za-z][\w.]*(?:\s[^<]*)?)?$/;
+const COMMENT_PATTERN = /^\{\s*\/\*/;
 const LINE_END_PATTERN = /^[ \t]*(?:\n|$)/;
 const IMPORT_PATTERN = /^import .*$/gm;
 const USES_NAMES_PATTERN = /\{|<[A-Z]/;
 const CODE_NODES = ["FencedCode", "InlineCode", "ModuleCode", ...FORMULAS];
 const CLOSERS: Record<string, string> = { "{": "}", '"': '"', "'": "'" };
 export const PARSE_MS = 200;
+
+export const treeOf = (state: EditorState, to: number) =>
+	ensureSyntaxTree(state, to, PARSE_MS) ?? syntaxTree(state);
 export const TEXT_BLOCKS = ["BlockMath", "FencedCode"];
 
 export interface TextRange {
@@ -23,16 +27,32 @@ interface TagRange extends TextRange {
 	isBlock: boolean;
 }
 
+function expressionEnd(state: EditorState, from: number) {
+	const expression = closestNode(state, from, 1, ["Expression"]);
+	if (expression?.from !== from) return null;
+
+	const code = state.sliceDoc(from, expression.to);
+	return COMMENT_PATTERN.test(code) ? null : expression.to;
+}
+
 export function tagRanges(state: EditorState) {
 	const text = state.doc.toString();
 	const ranges: TagRange[] = [];
+	let unfinished = text.length;
 
-	for (const { index: from } of text.matchAll(TAG_START_PATTERN)) {
+	for (const { index: from } of text.matchAll(START_PATTERN)) {
 		const isNested = from < (ranges.at(-1)?.to ?? 0);
 		if (isNested || closestNode(state, from, 1, CODE_NODES)) continue;
 
-		const to = tagEnd(text, from);
-		if (to === null) continue;
+		const isExpression = text[from] === "{";
+		const isInTag = isExpression && isOpenTag(text.slice(unfinished, from));
+		if (isInTag) continue;
+
+		const to = isExpression ? expressionEnd(state, from) : tagEnd(text, from);
+		if (to === null) {
+			if (!isExpression) unfinished = from;
+			continue;
+		}
 
 		const startsLine = from === 0 || text[from - 1] === "\n";
 		const endsLine = LINE_END_PATTERN.test(text.slice(to));
@@ -74,6 +94,15 @@ function missingEnd(openTag: string) {
 	return `${open.reverse().join("")} />`;
 }
 
+export function isOpenTag(before: string) {
+	const [tag] = before.match(OPEN_TAG_PATTERN) ?? [];
+
+	return tag !== undefined && missingEnd(tag) === " />";
+}
+
+export const isAtAttribute = (before: string) =>
+	/\s$/.test(before) && isOpenTag(before);
+
 export function openTagAt(state: EditorState, position: number) {
 	if (closestNode(state, position, -1, CODE_NODES)) return null;
 
@@ -88,6 +117,9 @@ export function openTagAt(state: EditorState, position: number) {
 
 export const folderOf = (tag: string) =>
 	tag.charAt(0).toLowerCase() + tag.slice(1);
+
+export const tagOf = (folder: string) =>
+	folder.charAt(0).toUpperCase() + folder.slice(1);
 
 const blank = (text: string) => text.replaceAll(/[^\n]/g, " ");
 

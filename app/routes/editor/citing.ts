@@ -10,7 +10,14 @@ import { isPaper } from "./paperSource";
 const CITATION_PATTERN = /\\cite\{([^}\n]*)\}/g;
 export const OPEN_CITATION_PATTERN = /\\cite\{[^}\n]*$/;
 const BIBTEX_KEY_PATTERN = /^@\w+\s*\{\s*([^,\s]+)/;
-const PLAIN_TEXT_NODES = ["FencedCode", "InlineCode", ...FORMULAS];
+const UNCITED_NODES = [
+	...FORMULAS,
+	"Expression",
+	"FencedCode",
+	"InlineCode",
+	"ModuleCode",
+	"OpenTag",
+];
 
 const keysOf = (list: string) =>
 	list
@@ -21,17 +28,19 @@ const keysOf = (list: string) =>
 export function citedKeys(state: EditorState) {
 	const citations = [...state.doc.toString().matchAll(CITATION_PATTERN)];
 	const keys = citations
-		.filter(({ index }) => !closestNode(state, index, 1, PLAIN_TEXT_NODES))
+		.filter(({ index }) => !closestNode(state, index, 1, UNCITED_NODES))
 		.flatMap(([, list]) => keysOf(list));
 
 	return [...new Set(keys)];
 }
 
 export const withNumbers = (source: string, cited: string[]) =>
-	source.replaceAll(CITATION_PATTERN, (_, list: string) => {
+	source.replaceAll(CITATION_PATTERN, (citation, list: string) => {
 		const numbers = keysOf(list)
 			.map((key) => cited.indexOf(key) + 1)
 			.sort((a, b) => a - b);
+		if (numbers.includes(0)) return citation;
+
 		const links = numbers.map(
 			(number) => `<a href='#reference-${number}'>[${number}]</a>`,
 		);

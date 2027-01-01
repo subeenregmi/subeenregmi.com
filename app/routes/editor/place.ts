@@ -22,6 +22,12 @@ export function positionAfter(text: string, letters: number) {
 	return position;
 }
 
+export function heightUnderBar({ scrollDOM }: EditorView) {
+	const { top } = scrollDOM.getBoundingClientRect();
+
+	return Math.min(Math.max(0, BAR_HEIGHT_PX - top), BAR_HEIGHT_PX);
+}
+
 export function placeIn(view: EditorView | null): Place {
 	if (!view) return NO_PLACE;
 

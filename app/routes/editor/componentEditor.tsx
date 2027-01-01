@@ -10,6 +10,7 @@ import {
 	history,
 	historyKeymap,
 	indentWithTab,
+	selectLine,
 } from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import {
@@ -18,19 +19,40 @@ import {
 	foldKeymap,
 	indentUnit,
 } from "@codemirror/language";
-import { formatDocument } from "@codemirror/lsp-client";
-import { EditorState } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+import {
+	highlightSelectionMatches,
+	selectNextOccurrence,
+} from "@codemirror/search";
+import { EditorState, Prec } from "@codemirror/state";
+import {
+	drawSelection,
+	EditorView,
+	keymap,
+	lineNumbers,
+} from "@codemirror/view";
 import { useEffect, useRef, useState } from "react";
 import { useBeforeUnload } from "react-router";
+import { cn } from "@/utils";
 import { codeOnlyTheme, codePanelTheme, editorTheme } from "./editorTheme";
 import { fetchJsonOrFail } from "./fetchJson";
 import { foldMark } from "./folds";
 import { folderOf } from "./jsx";
+import { formatKeymap, languageActions, unlessFixing } from "./languageActions";
 import { codeHelp } from "./languageClient";
-import { colorSquares, completeCode } from "./languageCompletions";
+import { completeCode, suggestionLooks } from "./languageCompletions";
+import { componentTyping } from "./tagTyping";
 
 const SAVE_DELAY_MS = 500;
+const BRACKETS = ["(", "[", "{", "'", '"', "`"];
+const closeBeforeBackquote = Prec.high(
+	EditorState.languageData.of(() => [
+		{ closeBrackets: { brackets: BRACKETS, before: ")]}:;>`" } },
+	]),
+);
+const selectionKeymap = [
+	{ key: "Mod-d", run: selectNextOccurrence, preventDefault: true },
+	{ key: "Mod-l", run: selectLine, preventDefault: true },
+];
 
 interface ComponentEditorProps {
 	tag: string;
@@ -99,14 +121,20 @@ export default function ComponentEditor({
 						history(),
 						closeBrackets(),
 						bracketMatching(),
+						componentTyping,
+						closeBeforeBackquote,
+						languageActions,
+						EditorState.allowMultipleSelections.of(true),
+						drawSelection(),
+						highlightSelectionMatches({ highlightWordAroundCursor: true }),
 						autocompletion({
-							icons: false,
-							addToOptions: colorSquares,
-							override: [(context) => completeCode(context)],
+							...suggestionLooks,
+							override: [unlessFixing((context) => completeCode(context))],
 						}),
 						codeHelp(path),
 						keymap.of([
-							{ key: "Mod-s", run: formatDocument },
+							...formatKeymap,
+							...selectionKeymap,
 							...closeBracketsKeymap,
 							...completionKeymap,
 							...historyKeymap,
@@ -153,12 +181,15 @@ export default function ComponentEditor({
 		>
 			<div className="flex items-baseline gap-x-4 border-b border-surface-2 px-4 py-2 font-code text-sm text-ink-muted">
 				<span className="grow shrink-0">{path}</span>
-				<output className="truncate" title={saveProblem || status}>
+				<output
+					className={cn("truncate", saveProblem && "text-sred")}
+					title={saveProblem || status}
+				>
 					{saveProblem || status}
 				</output>
 				<button
 					type="button"
-					className="cursor-pointer underline underline-offset-[2.5px] hover:text-ink"
+					className="shrink-0 cursor-pointer underline underline-offset-[2.5px] hover:text-ink"
 					onClick={onClose}
 				>
 					close
