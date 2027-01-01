@@ -52,9 +52,9 @@ const HIDDEN_MARKS = ["CodeMark", "EmphasisMark", "StrikethroughMark"];
 const INLINE_SOURCES = [
 	"Citation",
 	"Expression",
-	"HTMLBlock",
 	"HTMLTag",
 	"InlineMath",
+	"OpenTag",
 ];
 
 interface Preview {
@@ -432,7 +432,7 @@ function createPreview(
 			if (INLINE_SOURCES.includes(name)) {
 				decorations.push(inlineSource.range(from, to));
 			}
-			if (name === "Expression") return false;
+			if (name === "Expression" || name === "OpenTag") return false;
 
 			if (name === "InlineMath" || name === "Image") {
 				if (isActive(node)) return false;
