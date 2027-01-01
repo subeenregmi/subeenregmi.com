@@ -18,6 +18,7 @@ import {
 } from "@codemirror/lang-markdown";
 import { foldGutter, foldKeymap, indentUnit } from "@codemirror/language";
 import {
+	type Command,
 	dropCursor,
 	EditorView,
 	keymap,
@@ -65,10 +66,16 @@ import { type Place, positionAfter } from "./place";
 import { problems } from "./problems";
 import { RenderedBlocks } from "./renderedBlocks";
 import { closePostTags, linkedTags, wrapSelection } from "./tagTyping";
+import { vimKeys } from "./vimKeys";
 
 const continueMarkup = insertNewlineContinueMarkupCommand({
 	nonTightLists: false,
 });
+
+const newline: Command = (view) =>
+	[continueAfterTag, continueMarkup, insertNewlineKeepIndent].some((run) =>
+		run(view),
+	);
 
 async function uploadImage(file: File) {
 	const form = new FormData();
@@ -159,6 +166,7 @@ export default function MarkdownEditor({
 			parent: container.current ?? undefined,
 			doc: initialText,
 			extensions: [
+				vimKeys({ movesByShownLine: !isCodeOnly, newline }),
 				editingState,
 				isCodeOnly
 					? codeMode
@@ -210,6 +218,12 @@ export default function MarkdownEditor({
 					indentWithTab,
 				]),
 				EditorView.lineWrapping,
+				EditorView.scrollMargins.of(({ scrollDOM }) => {
+					const { top } = scrollDOM.getBoundingClientRect();
+					const covered = Math.max(0, BAR_HEIGHT_PX - top);
+
+					return { top: Math.min(covered, BAR_HEIGHT_PX) };
+				}),
 				EditorView.contentAttributes.of({
 					"aria-label": "post",
 					spellcheck: String(!isCodeOnly),

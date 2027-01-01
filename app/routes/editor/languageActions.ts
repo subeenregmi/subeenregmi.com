@@ -3,6 +3,7 @@ import {
 	type CompletionSource,
 	startCompletion,
 } from "@codemirror/autocomplete";
+import { forEachDiagnostic } from "@codemirror/lint";
 import {
 	formatDocument,
 	jumpToDefinition,
@@ -16,10 +17,16 @@ import {
 	Decoration,
 	EditorView,
 	keymap,
+	showTooltip,
+	type Tooltip,
 	WidgetType,
 } from "@codemirror/view";
 import { asyncDecorations } from "./asyncDecorations";
-import { colorSquare } from "./languageCompletions";
+import {
+	colorSquare,
+	documentationElement,
+	type Markdown,
+} from "./languageCompletions";
 
 const COLOR_DELAY_MS = 400;
 const SAVE_ACTIONS = ["source.fixAll.biome", "source.organizeImports.biome"];
@@ -99,7 +106,61 @@ export const unlessFixing =
 			: source(context);
 	};
 
-const showFixes: Command = (view) => {
+const setHover = StateEffect.define<Tooltip | null>();
+
+const hoverAtCursor = StateField.define<Tooltip | null>({
+	create: () => null,
+	update(value, { docChanged, selection, effects }) {
+		const found = effects.find((effect) => effect.is(setHover));
+		if (found) return found.value;
+
+		return docChanged || selection ? null : value;
+	},
+	provide: (field) => showTooltip.from(field),
+});
+
+export const showHover: Command = (view) => {
+	const plugin = LSPPlugin.get(view);
+	const { head } = view.state.selection.main;
+	const messages: string[] = [];
+	forEachDiagnostic(view.state, ({ message }, from, to) => {
+		if (from <= head && to >= head) messages.push(message);
+	});
+
+	const show = async () => {
+		plugin?.client.sync();
+		const answer = await plugin?.client.request<
+			object,
+			{ contents: Markdown } | null
+		>("textDocument/hover", {
+			textDocument: { uri: plugin.uri },
+			position: plugin.toPosition(head),
+		});
+		const isMoved = view.state.selection.main.head !== head;
+		if (isMoved || (!answer && messages.length === 0)) return;
+
+		const create = () => {
+			const dom = document.createElement("div");
+			for (const message of messages) {
+				const problem = document.createElement("div");
+				problem.className = "cm-hint";
+				problem.textContent = message;
+				dom.append(problem);
+			}
+			if (plugin && answer) {
+				dom.append(documentationElement(plugin, answer.contents));
+			}
+
+			return { dom };
+		};
+		const tooltip = { pos: head, above: true, create };
+		view.dispatch({ effects: setHover.of(tooltip) });
+	};
+	show();
+	return true;
+};
+
+export const showFixes: Command = (view) => {
 	const plugin = LSPPlugin.get(view);
 	if (!plugin) return false;
 
@@ -118,7 +179,7 @@ const showFixes: Command = (view) => {
 	return true;
 };
 
-const fixAndFormat: Command = (view) => {
+export const fixAndFormat: Command = (view) => {
 	const plugin = LSPPlugin.get(view);
 	if (!plugin) return false;
 
@@ -184,6 +245,7 @@ async function fetchColorSquares(view: EditorView) {
 
 export const languageActions = [
 	fixes,
+	hoverAtCursor,
 	asyncDecorations(fetchColorSquares, COLOR_DELAY_MS),
 	jumpOnClick,
 	keymap.of([

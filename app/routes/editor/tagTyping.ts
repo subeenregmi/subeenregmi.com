@@ -25,6 +25,7 @@ const insertAround = (
 
 interface TagName {
 	name: string;
+	tag: string;
 	from: number;
 	to: number;
 	isClosing: boolean;
@@ -40,10 +41,34 @@ function tagNames(text: string) {
 
 		const from = match.index + `<${slash}`.length;
 		const to = from + name.length;
-		names.push({ name, from, to, isClosing: slash === "/" });
+		names.push({ name, tag, from, to, isClosing: slash === "/" });
 	}
 
 	return names;
+}
+
+export function enclosingTag(text: string, position: number) {
+	const open: TagName[] = [];
+
+	for (const tag of tagNames(text)) {
+		if (!tag.isClosing) {
+			open.push(tag);
+			continue;
+		}
+
+		const opened = open.pop();
+		const from = tag.from - "</".length;
+		const to = from + tag.tag.length;
+		const start = opened ? opened.from - "<".length : to;
+		if (!opened || start > position || to <= position) continue;
+
+		return {
+			open: { from: start, to: start + opened.tag.length },
+			close: { from, to },
+		};
+	}
+
+	return null;
 }
 
 function unclosedTag(text: string) {

@@ -50,7 +50,7 @@ interface CodeCompletion extends Completion {
 	kind?: number;
 }
 
-interface Markdown {
+export interface Markdown {
 	kind: "markdown";
 	value: string;
 }
@@ -136,7 +136,10 @@ const applySuggestion =
 		view.dispatch({ changes });
 	};
 
-function documentationElement(plugin: LSPPlugin, text: string | Markdown) {
+export function documentationElement(
+	plugin: LSPPlugin,
+	text: string | Markdown,
+) {
 	const element = document.createElement("div");
 	element.className = "cm-lsp-documentation";
 	element.innerHTML = plugin.docToHTML(text);

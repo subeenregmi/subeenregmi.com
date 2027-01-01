@@ -30,17 +30,23 @@ import {
 	keymap,
 	lineNumbers,
 } from "@codemirror/view";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useBeforeUnload } from "react-router";
 import { cn } from "@/utils";
 import { codeOnlyTheme, codePanelTheme, editorTheme } from "./editorTheme";
 import { fetchJsonOrFail } from "./fetchJson";
 import { foldMark } from "./folds";
 import { folderOf } from "./jsx";
-import { formatKeymap, languageActions, unlessFixing } from "./languageActions";
+import {
+	fixAndFormat,
+	formatKeymap,
+	languageActions,
+	unlessFixing,
+} from "./languageActions";
 import { codeHelp } from "./languageClient";
 import { completeCode, suggestionLooks } from "./languageCompletions";
 import { componentTyping } from "./tagTyping";
+import { vimKeys } from "./vimKeys";
 
 const SAVE_DELAY_MS = 500;
 const BRACKETS = ["(", "[", "{", "'", '"', "`"];
@@ -67,6 +73,8 @@ export default function ComponentEditor({
 	const isUnsaved = useRef(false);
 	const [status, setStatus] = useState("");
 	const [saveProblem, setSaveProblem] = useState("");
+
+	const closePanel = useEffectEvent(onClose);
 
 	const folder = folderOf(tag);
 	const path = `app/components/blog/${folder}/index.tsx`;
@@ -109,6 +117,7 @@ export default function ComponentEditor({
 					parent: container.current ?? undefined,
 					doc: component.code,
 					extensions: [
+						vimKeys({ save: fixAndFormat, quit: () => closePanel() }),
 						codePanelTheme,
 						editorTheme,
 						codeOnlyTheme,

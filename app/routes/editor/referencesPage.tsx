@@ -25,6 +25,7 @@ import { readLibrary } from "./papers.server";
 import PostHeader from "./postHeader";
 import { openPost } from "./posts.server";
 import { SAVED, usePost } from "./usePost";
+import { vimKeys } from "./vimKeys";
 
 const SAVE_DELAY_MS = 500;
 const KEY_PATTERN = /^@\w+\s*\{\s*([^,\s]+)/gm;
@@ -97,6 +98,7 @@ export default function ReferencesPage({
 			parent: container.current ?? undefined,
 			doc: library.bibtex,
 			extensions: [
+				vimKeys({}),
 				editorTheme,
 				codeOnlyTheme,
 				bibtexLanguage,

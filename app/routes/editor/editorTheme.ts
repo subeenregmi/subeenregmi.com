@@ -75,6 +75,19 @@ const theme = EditorView.theme({
 		visibility: "hidden",
 	},
 	".cm-specimens": { height: "0", overflow: "hidden" },
+	".cm-cursor": { borderLeftColor: "var(--color-ink)" },
+	".cm-selectionLayer": { zIndex: "1 !important", pointerEvents: "none" },
+	".cm-selectionLayer .cm-selectionBackground": {
+		background:
+			"color-mix(in srgb, var(--color-sblue) 30%, transparent) !important",
+	},
+	".cm-vimCursorLayer .cm-fat-cursor": {
+		background: "var(--color-ink) !important",
+		color: "var(--color-page) !important",
+	},
+	"&:not(.cm-focused) .cm-vimCursorLayer": { display: "none" },
+	".cm-searchMatch": { backgroundColor: "var(--color-surface-3) !important" },
+	".cm-vim-panel": { padding: "0.25rem 1rem", fontFamily: "var(--font-code)" },
 	".cm-dropCursor": { borderLeftColor: "var(--color-ink)" },
 	".cm-link": {
 		color: "var(--color-ink-muted)",
