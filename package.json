@@ -66,5 +66,14 @@
         "unist-util-visit": "^5.2.0",
         "vite": "^8.4.6",
         "vscode-jsonrpc": "^10.0.2"
+    },
+    "overrides": {
+        "mdxlint": {
+            "unified-args": "^12.0.0",
+            "glob": "^15.0.14"
+        },
+        "micromark-extension-math": {
+            "katex": "^0.18.2"
+        }
     }
 }
