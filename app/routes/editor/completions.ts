@@ -18,14 +18,21 @@ import { headings } from "./headings";
 import { fetchReferences, fetchSyntax, type References } from "./hints";
 import { folderOf, openTagAt } from "./jsx";
 import { startTagHelp } from "./languageClient";
-import { completeCode, isImported, PROPERTY } from "./languageCompletions";
+import {
+	colorSquares,
+	completeCode,
+	isImported,
+	LOWEST_BOOST,
+	PROPERTY,
+	showComponent,
+} from "./languageCompletions";
 import { FORMULAS } from "./markdownSyntax";
 import { isPaper } from "./paperSource";
 
-const CODE_NODES = ["FencedCode", "InlineCode"];
+const MODULE_CODE = ["ModuleCode"];
+const CODE_NODES = ["FencedCode", "InlineCode", ...MODULE_CODE];
 const CHECK_MS = 100;
 const MAX_CHECKS = 50;
-const LOWEST_BOOST = -99;
 const TAG_START_PATTERN = /<\w*$/;
 const VOID_ELEMENTS = [
 	"br",
@@ -143,6 +150,7 @@ const completeComponent =
 		const components = Object.keys(blogComponents).map((name) => ({
 			label: `<${name} />`,
 			boost: 1,
+			info: showComponent(view, name),
 		}));
 		const isNew = /^[A-Z]/.test(tag) && !(tag in blogComponents);
 		const maker = {
@@ -180,6 +188,14 @@ const completeTag: CompletionSource = async (context) => {
 		return snippetCompletion(`<${label}${rest}`, { label: `<${label}`, info });
 	});
 	return { from: typed.from, options };
+};
+
+const completeModuleCode: CompletionSource = (context) => {
+	const { view, state, pos } = context;
+	if (!view || !closestNode(state, pos, -1, MODULE_CODE)) return null;
+
+	startTagHelp(view);
+	return completeCode(context, (item) => !isImported(item));
 };
 
 const openBraces =
@@ -388,8 +404,10 @@ export const completions = (
 	reopenAfterDelete,
 	autocompletion({
 		icons: false,
+		addToOptions: colorSquares,
 		override: [
 			completeLanguage,
+			completeModuleCode,
 			outsideCode(completeComponent(onMake, onProblem)),
 			outsideCode(completeTag),
 			outsideCode(completeCommand),

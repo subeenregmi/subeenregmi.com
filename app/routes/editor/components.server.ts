@@ -31,7 +31,13 @@ export function newComponent(name: string) {
 	mkdirSync(dirname(path), { recursive: true });
 	writeFileSync(
 		path,
-		`export default function ${tag}({ text = "${tag}" }: { text?: string }) {
+		`interface ${tag}Props {
+	/** The words in the box. */
+	text?: string;
+}
+
+/** A box with words. Write here what ${tag} shows. */
+export default function ${tag}({ text = "${tag}" }: ${tag}Props) {
 	return (
 		<div className="my-6 rounded-lg border border-line p-4 text-center">
 			{text}
