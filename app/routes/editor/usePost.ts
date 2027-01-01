@@ -10,7 +10,6 @@ const NOT_FOUND = 404;
 const SAVE_DELAY_MS = 500;
 const PAGE_CHECK_MS = 100;
 const MAX_PAGE_CHECKS = 50;
-const REDIRECTED_PAGES: PostPage[] = ["blogs", "view"];
 
 async function waitUntilServed(url: string) {
 	for (let check = 0; check < MAX_PAGE_CHECKS; check++) {
@@ -71,7 +70,7 @@ export function usePost(opened: OpenPost, openPage: PostPage) {
 				savedVersion.current = saved;
 				savedContent.current = content;
 
-				if (!REDIRECTED_PAGES.includes(page)) {
+				if (page !== "view") {
 					window.history.replaceState(null, "", pageUrl(page, post.uri));
 				}
 				setStatus(SAVED);
@@ -96,9 +95,7 @@ export function usePost(opened: OpenPost, openPage: PostPage) {
 	const openAfterSave = async (next: PostPage, hash = "") => {
 		try {
 			await save();
-			if (post.uri === "" && next !== "blogs") {
-				throw new Error("the post needs a title");
-			}
+			if (post.uri === "") throw new Error("the post needs a title");
 
 			const url = `${pageUrl(next, post.uri)}${hash}`;
 			await waitUntilServed(url);

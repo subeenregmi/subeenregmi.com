@@ -542,7 +542,6 @@ test("the reference file refuses an edit that loses or breaks an entry", async (
 test("every page of a post has the same links, with its own one marked", async () => {
 	await saveTestPost("test-links");
 	const urls = {
-		blogs: "/blogs?post=test-links",
 		refs: "/references/test-links",
 		edit: "/editor/test-links",
 		code: "/editor/test-links?code",
@@ -556,7 +555,9 @@ test("every page of a post has the same links, with its own one marked", async (
 		const marked = links
 			.filter(([, , mark]) => mark)
 			.map(([, , , name]) => name);
-		const pages = links.filter(([, , , name]) => name in urls);
+		const pages = links.filter(
+			([, , , name]) => name === "blog" || name in urls,
+		);
 
 		return {
 			marked,
@@ -565,8 +566,10 @@ test("every page of a post has the same links, with its own one marked", async (
 	};
 	await setTimeout(WATCH_MS);
 
+	const pages = { blog: urls.edit, ...urls };
 	for (const [name, url] of Object.entries(urls)) {
-		assert.deepEqual(await linksOn(url), { marked: [name], urls });
+		const marked = name === "refs" ? ["refs"] : ["blog", name];
+		assert.deepEqual(await linksOn(url), { marked, urls: pages });
 	}
 });
 

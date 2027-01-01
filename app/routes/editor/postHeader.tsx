@@ -61,10 +61,14 @@ export default function PostHeader({
 	const message = problem || status;
 	const fitsBar = message === "" || message === SAVED;
 
-	const pageLink = (linked: PostPage) => (
+	const pageLink = (
+		linked: PostPage,
+		label: string = linked,
+		isCurrent = linked === page,
+	) => (
 		<a
 			href={pageUrl(linked, post.uri)}
-			aria-current={linked === page ? "page" : undefined}
+			aria-current={isCurrent ? "page" : undefined}
 			className="hover:text-ink aria-[current]:text-ink aria-[current]:underline underline-offset-[2.5px]"
 			onMouseDown={(event) => event.preventDefault()}
 			onClick={(event) => {
@@ -72,7 +76,7 @@ export default function PostHeader({
 				if (linked !== page) onOpen(linked);
 			}}
 		>
-			{linked}
+			{label}
 		</a>
 	);
 
@@ -93,7 +97,7 @@ export default function PostHeader({
 				onEnter={() => focusOn("[aria-label=post]")}
 			/>
 			<div className="sticky top-0 z-10 mt-1 py-2 bg-page flex flex-wrap md:flex-nowrap items-baseline gap-x-3 font-code text-sm text-ink-muted">
-				{pageLink("blogs")}
+				{pageLink("edit", "blog", page !== "refs")}
 				{pageLink("refs")}
 				<label className="flex grow shrink-0 min-w-36">
 					/blog/
