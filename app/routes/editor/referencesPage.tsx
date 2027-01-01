@@ -148,7 +148,7 @@ export default function ReferencesPage({
 			<div className="sticky top-0 z-10 mt-1 py-2 bg-page flex flex-wrap md:flex-nowrap items-baseline gap-x-4 font-code text-sm text-ink-muted">
 				<a
 					href={`/editor/${uri}`}
-					className="hover:text-ink underline underline-offset-[2.5px]"
+					className="shrink-0 hover:text-ink underline underline-offset-[2.5px]"
 				>
 					← back to post
 				</a>
