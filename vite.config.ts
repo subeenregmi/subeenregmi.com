@@ -25,10 +25,22 @@ const unbrokenTyping: Plugin = {
 	},
 };
 
+const publicStyles: Plugin = {
+	name: "public-styles",
+	apply: "build",
+	enforce: "pre",
+	transform(code, id) {
+		if (!id.endsWith("/app/app.css")) return;
+
+		return `${code}\n@source not "./routes/editor";`;
+	},
+};
+
 export default defineConfig({
 	plugins: [
 		unstoredPages,
 		unbrokenTyping,
+		publicStyles,
 		tailwindcss(),
 		mdx(mdxOptions),
 		reactRouter(),
