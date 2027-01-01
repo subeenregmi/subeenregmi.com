@@ -12,6 +12,8 @@ import { BsLink } from "react-icons/bs";
 import { DiGoogleCloudPlatform } from "react-icons/di";
 import { FaCheck, FaDocker, FaGitAlt, FaYoutube } from "react-icons/fa";
 import {
+	FaEye,
+	FaEyeSlash,
 	FaGithub,
 	FaGolang,
 	FaLinkedinIn,
@@ -101,6 +103,8 @@ const IconVariantMap = {
 	arrowRight: GoArrowRight,
 	tick: FiCheck,
 	pen: FaPen,
+	eye: FaEye,
+	eyeSlash: FaEyeSlash,
 	copy: LuCopy,
 	copied: LuCopyCheck,
 	stickman: true,

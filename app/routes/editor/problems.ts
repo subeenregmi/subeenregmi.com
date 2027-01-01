@@ -1,8 +1,10 @@
 import { syntaxTree } from "@codemirror/language";
 import { type Diagnostic, linter } from "@codemirror/lint";
 import type { EditorState } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
 import { fetchCompiledMdx } from "./compiledMdx";
 import { fetchSyntax } from "./hints";
+import { hasNewTagProblems, tagProblems } from "./languageClient";
 import { FORMULAS } from "./markdownSyntax";
 
 const MATH_ERROR_PATTERN = /"data-mjx-error": ("(?:[^"\\]|\\.)*")/;
@@ -42,7 +44,7 @@ async function formulaProblems(
 		}));
 }
 
-export const problems = linter(async ({ state }) => {
+const findProblems = async ({ state }: EditorView) => {
 	const formulas: Promise<Diagnostic[]>[] = [];
 
 	syntaxTree(state).iterate({
@@ -55,5 +57,10 @@ export const problems = linter(async ({ state }) => {
 	});
 
 	const found = await Promise.all([mdxProblems(state), ...formulas]);
-	return found.flat();
-});
+	return [...found.flat(), ...state.field(tagProblems)];
+};
+
+export const problems = [
+	tagProblems,
+	linter(findProblems, { needsRefresh: hasNewTagProblems }),
+];

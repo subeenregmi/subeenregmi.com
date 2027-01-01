@@ -54,14 +54,26 @@ const TEST_LIBRARY = `
 @phdthesis{doe, title={Doe Paper}, author={Doe, Jane}, year={1999}, school={Bath}}
 `;
 
+const HIDDEN_TEST_POST = `export const metadata = {
+	title: "Hidden title",
+	description: "Hidden description.",
+	date: new Date(Date.UTC(2099, 0, 2)),
+	hidden: true,
+}
+
+Hidden words.
+`;
+
 const SITE_FILES = [
 	"app",
 	"blogs",
 	"citations.ts",
 	"figures.ts",
 	"highlighting.ts",
+	"languageServers.ts",
 	"mdxOptions.ts",
 	"package.json",
+	"publishedPosts.ts",
 	"react-router.config.ts",
 	"tsconfig.json",
 	"vite.config.ts",
@@ -91,6 +103,7 @@ before(() => {
 	}
 	symlinkSync(resolve("node_modules"), join(testSite, "node_modules"));
 	writeFileSync(join(testSite, "blogs/test-post.mdx"), TEST_POST);
+	writeFileSync(join(testSite, "blogs/test-secret.mdx"), HIDDEN_TEST_POST);
 	addTestComponent("app/components/blog/testChart", "published chart");
 	appendFileSync(join(testSite, "blogs/references.bib"), TEST_LIBRARY);
 
@@ -225,6 +238,27 @@ test("an image with a title shows it as a caption", () => {
 	);
 });
 
+test("a hidden post is nowhere in the built site", () => {
+	const files = globSync("build/**/*", { cwd: testSite, withFileTypes: true })
+		.filter((file) => file.isFile())
+		.map(({ parentPath, name }) => join(parentPath, name));
+	const leaks = files.filter((path) =>
+		/hidden (title|description|words)|test-secret/i.test(
+			path + readFileSync(path, "utf8"),
+		),
+	);
+
+	assert.ok(files.length > 0);
+	assert.deepEqual(leaks, []);
+});
+
+test("only the public site counts visits", () => {
+	assert.match(
+		readTestPage("blogs"),
+		/<script [^>]*data-domains="subeenregmi\.com,www\.subeenregmi\.com"/,
+	);
+});
+
 test("the built site has no editor", async () => {
 	const { routes } = await import(join(testSite, "build/server/index.js"));
 	const readBuild = (type: string) =>
@@ -241,7 +275,10 @@ test("the built site has no editor", async () => {
 		"routes/blogs/blogs",
 		"routes/whoami/whoami",
 	]);
-	assert.equal(scripts.match(/new post|\/editor\//), null);
+	assert.equal(
+		scripts.match(/new post|\/editor\/|hide this post|language-server/),
+		null,
+	);
 	assert.doesNotMatch(styles, /field-sizing/);
 	assert.match(scripts, /published chart/);
 });

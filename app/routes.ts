@@ -11,6 +11,7 @@ const editorRoutes = import.meta.env.DEV
 				route("editor/:uri?", "routes/editor/editor.tsx"),
 				route("api/posts/:uri", "routes/editor/post.ts"),
 				route("api/mdx", "routes/editor/mdx.ts"),
+				route("api/components/:name", "routes/editor/component.ts"),
 				route("references", "routes/editor/referencesPage.tsx"),
 				route("api/library", "routes/editor/library.ts"),
 				route("api/papers", "routes/editor/papers.ts"),

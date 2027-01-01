@@ -13,12 +13,31 @@ import { EditorView } from "@codemirror/view";
 import { blogComponents } from "@/blogComponents";
 import { addPaper, OPEN_CITATION_PATTERN } from "./citing";
 import { closestNode } from "./closestNode";
+import { fetchJsonOrFail } from "./fetchJson";
 import { headings } from "./headings";
 import { fetchReferences, fetchSyntax, type References } from "./hints";
+import { folderOf, openTagAt } from "./jsx";
+import { startTagHelp } from "./languageClient";
+import { completeCode, isImported, PROPERTY } from "./languageCompletions";
 import { FORMULAS } from "./markdownSyntax";
 import { isPaper } from "./paperSource";
 
 const CODE_NODES = ["FencedCode", "InlineCode"];
+const CHECK_MS = 100;
+const MAX_CHECKS = 50;
+const LOWEST_BOOST = -99;
+const TAG_START_PATTERN = /<\w*$/;
+const VOID_ELEMENTS = [
+	"br",
+	"col",
+	"embed",
+	"hr",
+	"img",
+	"input",
+	"source",
+	"track",
+	"wbr",
+];
 const FENCE = "```";
 
 const ONE_ARGUMENT_COMMANDS =
@@ -86,18 +105,82 @@ const showImage = (url: string) => () => {
 	return image;
 };
 
-function completeComponent(context: CompletionContext) {
-	const typed = context.matchBefore(/<\w*$/);
-	if (!typed) return null;
+async function makeComponent(
+	view: EditorView,
+	tag: string,
+	onMake: (tag: string) => void,
+) {
+	await fetchJsonOrFail(`/api/components/${folderOf(tag)}`, { method: "POST" });
+	for (let check = 0; !(tag in blogComponents); check++) {
+		if (check === MAX_CHECKS) throw new Error(`<${tag} /> did not load`);
 
-	return {
-		from: typed.from,
-		options: Object.keys(blogComponents).map((tag) => ({
-			label: `<${tag} />`,
-		})),
-		validFor: /^<\w*$/,
-	};
+		await new Promise((resolve) => setTimeout(resolve, CHECK_MS));
+	}
+
+	const { head } = view.state.selection.main;
+	const from = head - `<${tag}`.length;
+	if (view.state.sliceDoc(from, head) !== `<${tag}`) return;
+
+	const isLast = !view.state.sliceDoc(head).startsWith("\n\n");
+	const insert = isLast ? " />\n\n" : " />";
+	view.dispatch({
+		changes: { from: head, insert },
+		selection: { anchor: head + " />\n\n".length },
+	});
+	onMake(tag);
 }
+
+const completeComponent =
+	(
+		onMake: (tag: string) => void,
+		onProblem: (message: string) => void,
+	): CompletionSource =>
+	({ view, state, pos }) => {
+		const typed = state.sliceDoc(0, pos).match(TAG_START_PATTERN)?.[0];
+		if (!view || typed === undefined) return null;
+
+		const tag = typed.slice(1);
+		const components = Object.keys(blogComponents).map((name) => ({
+			label: `<${name} />`,
+			boost: 1,
+		}));
+		const isNew = /^[A-Z]/.test(tag) && !(tag in blogComponents);
+		const maker = {
+			label: `<${tag} />`,
+			displayLabel: `make <${tag} />`,
+			detail: "a new component",
+			boost: LOWEST_BOOST,
+			apply: () =>
+				makeComponent(view, tag, onMake).catch(({ message }) =>
+					onProblem(message),
+				),
+		};
+
+		return {
+			from: pos - typed.length,
+			options: isNew ? [...components, maker] : components,
+		};
+	};
+
+const completeTag: CompletionSource = async (context) => {
+	const { view, state, pos } = context;
+	if (!view || !openTagAt(state, pos)) return null;
+
+	startTagHelp(view);
+	const typed = context.matchBefore(TAG_START_PATTERN);
+	if (!typed) return completeCode(context, (item) => !isImported(item));
+
+	const html = await completeCode(
+		context,
+		({ kind, label }) => kind === PROPERTY && /^[a-z]/.test(label),
+	);
+	const options = (html?.options ?? []).map(({ label, info }) => {
+		const rest = VOID_ELEMENTS.includes(label) ? " #{} />" : `>#{}</${label}>`;
+
+		return snippetCompletion(`<${label}${rest}`, { label: `<${label}`, info });
+	});
+	return { from: typed.from, options };
+};
 
 const openBraces =
 	(command: string) =>
@@ -298,13 +381,17 @@ const reopenAfterDelete = EditorView.updateListener.of(
 	},
 );
 
-export const completions = (onProblem: (message: string) => void) => [
+export const completions = (
+	onProblem: (message: string) => void,
+	onMake: (tag: string) => void,
+) => [
 	reopenAfterDelete,
 	autocompletion({
 		icons: false,
 		override: [
 			completeLanguage,
-			outsideCode(completeComponent),
+			outsideCode(completeComponent(onMake, onProblem)),
+			outsideCode(completeTag),
 			outsideCode(completeCommand),
 			outsideCode(completeEnvironment),
 			outsideCode(completeReference),

@@ -134,6 +134,16 @@ const theme = EditorView.theme({
 		fontSize: "0.875rem",
 		whiteSpace: "pre-line",
 	},
+	".cm-lsp-documentation": {
+		maxWidth: "36rem",
+		maxHeight: "16rem",
+		overflow: "auto",
+		padding: "0.375rem 0.625rem",
+		fontFamily: "var(--font-code)",
+		fontSize: "0.8125rem",
+		lineHeight: "1.5",
+		whiteSpace: "pre-wrap",
+	},
 	".cm-formula": { padding: "0.5rem 1rem" },
 	".cm-completionInfo img": { maxWidth: "12rem", maxHeight: "8rem" },
 	".cm-tooltip": {
@@ -158,6 +168,28 @@ export const codeOnlyTheme = EditorView.theme({
 		fontSize: "1rem",
 		fontWeight: "300",
 		lineHeight: "1.55",
+	},
+});
+
+export const codePanelTheme = EditorView.theme({
+	"&": { maxHeight: "60vh" },
+	".cm-scroller": { overflow: "auto" },
+	".cm-content": {
+		padding: "0.75rem 1rem 0.75rem 0",
+		fontSize: "0.9375rem",
+	},
+	".cm-gutters": {
+		border: "none",
+		backgroundColor: "var(--color-code)",
+		color: "var(--color-ink-muted)",
+		fontFamily: "var(--font-code)",
+		fontSize: "0.9375rem",
+		fontWeight: "300",
+		lineHeight: "1.55",
+	},
+	".cm-lineNumbers .cm-gutterElement": { padding: "0 1rem 0 0.75rem" },
+	"&.cm-focused .cm-matchingBracket": {
+		backgroundColor: "var(--color-surface-3)",
 	},
 });
 

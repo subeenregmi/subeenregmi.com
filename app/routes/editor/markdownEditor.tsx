@@ -36,6 +36,8 @@ import { completions } from "./completions";
 import { BAR_HEIGHT_PX, codeOnlyTheme, editorTheme } from "./editorTheme";
 import { fetchJsonOrFail } from "./fetchJson";
 import { fetchSyntax } from "./hints";
+import { componentRanges } from "./jsx";
+import { noTagHelp, startTagHelp } from "./languageClient";
 import { followAnchors, followLinks, linkHint } from "./links";
 import { editingState, formulaTooltip, livePreview } from "./livePreview";
 import { mdxSyntax } from "./markdownSyntax";
@@ -74,6 +76,11 @@ async function insertImages(files: File[], view: EditorView, position: number) {
 const imageFiles = (transfer: DataTransfer | null) =>
 	[...(transfer?.files ?? [])].filter(({ type }) => type.startsWith("image/"));
 
+interface OpenCode {
+	tag: string;
+	element?: HTMLElement;
+}
+
 interface MarkdownEditorProps {
 	initialText: string;
 	isCodeOnly: boolean;
@@ -92,6 +99,7 @@ export default function MarkdownEditor({
 	const container = useRef<HTMLDivElement>(null);
 	const editor = useRef<EditorView>(null);
 	const [renderedBlocks] = useState(() => new RenderedBlocks());
+	const [openCode, setOpenCode] = useState<OpenCode | null>(null);
 
 	const blocks = useSyncExternalStore(
 		renderedBlocks.subscribe,
@@ -133,9 +141,10 @@ export default function MarkdownEditor({
 				indentUnit.of("    "),
 				history(),
 				closeBrackets(),
-				completions(reportProblem),
+				completions(reportProblem, (tag) => setOpenCode({ tag })),
 				paperHint,
 				problems,
+				noTagHelp,
 				followLinks,
 				followAnchors,
 				dropCursor(),
@@ -185,6 +194,7 @@ export default function MarkdownEditor({
 		});
 		editor.current = view;
 		fetchSyntax().catch(() => {});
+		if (componentRanges(view.state).length > 0) startTagHelp(view);
 
 		return () => view.destroy();
 	}, []);
@@ -213,6 +223,13 @@ export default function MarkdownEditor({
 		view.dispatch({ effects: [showMode, keepPlace] });
 	}, [isCodeOnly, renderedBlocks]);
 
+	const codeBlock =
+		openCode &&
+		(blocks.find(({ element }) => element === openCode.element) ??
+			blocks.find(({ source }) =>
+				new RegExp(`^<${openCode.tag}\\b`).test(source),
+			));
+
 	return (
 		<>
 			<div ref={container} />
@@ -222,6 +239,8 @@ export default function MarkdownEditor({
 						source={source}
 						isInline={isInline}
 						edit={edit}
+						isCodeOpen={codeBlock?.id === id}
+						onCode={(tag) => setOpenCode(tag ? { tag, element } : null)}
 						onResize={measure}
 					/>,
 					element,

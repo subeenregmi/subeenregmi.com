@@ -9,6 +9,7 @@ import MarkdownEditor from "./markdownEditor";
 import type { Post, SavedPost } from "./posts.server";
 import { newPost, openPost } from "./posts.server";
 import { slugOf } from "./slug";
+import VisibilityToggle from "./visibilityToggle";
 
 const SAVE_DELAY_MS = 500;
 const PAGE_CHECK_MS = 100;
@@ -55,7 +56,7 @@ const LineField = ({
 		placeholder={label}
 		rows={1}
 		className={cn(
-			"block w-full resize-none field-sizing-content bg-transparent outline-none placeholder:text-ink-muted",
+			"block w-full -my-[0.25em] py-[0.25em] resize-none field-sizing-content bg-transparent outline-none placeholder:text-ink-muted",
 			className,
 		)}
 		value={value}
@@ -149,7 +150,7 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 				onChange={(description) => setPost({ ...post, description })}
 				onEnter={() => focusOn("[aria-label=post]")}
 			/>
-			<div className="sticky top-0 z-10 mt-1 py-2 bg-page flex flex-wrap items-baseline gap-x-4 font-code text-sm text-ink-muted">
+			<div className="sticky top-0 z-10 mt-1 py-2 bg-page flex flex-wrap md:flex-nowrap items-baseline gap-x-4 font-code text-sm text-ink-muted">
 				<a
 					href="/blogs"
 					className="hover:text-ink-soft"
@@ -164,11 +165,11 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 				>
 					refs
 				</a>
-				<label className="flex grow">
+				<label className="flex grow shrink-0 min-w-36">
 					/blog/
 					<input
 						aria-label="url"
-						className="grow bg-transparent outline-none text-ink-soft"
+						className="w-0 grow bg-transparent outline-none text-ink-soft"
 						value={post.uri}
 						onChange={({ target }) => setPost({ ...post, uri: target.value })}
 					/>
@@ -183,7 +184,13 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 						if (target.value) setPost({ ...post, date: target.value });
 					}}
 				/>
-				<output>{problem || status}</output>
+				<output className="min-w-0 truncate" title={problem || status}>
+					{problem || status}
+				</output>
+				<VisibilityToggle
+					isHidden={post.hidden}
+					onToggle={() => setPost({ ...post, hidden: !post.hidden })}
+				/>
 				<button
 					type="button"
 					className="hover:text-ink cursor-pointer underline underline-offset-[2.5px]"

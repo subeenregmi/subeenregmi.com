@@ -22,7 +22,7 @@ make deploy
 
 | Type | To add |
 | --- | --- |
-| `<` | a component from `app/components/blog/` |
+| `<` | a component from `app/components/blog/`, or an HTML tag. Type a new name, such as `<WaveChart`, to make a component |
 | `[[` | a link to a post, a heading or an image |
 | `![[` | an image, or drop or paste one. The text in the quotes is its caption: `![graph](/images/graph.png "The caption")` |
 | `$` and `\` | math |
@@ -31,6 +31,8 @@ make deploy
 
 References are in `blogs/references.bib`, which is standard BibTeX. Edit it at <http://localhost:8001/references>, or select a reference under a post. Type `@` there for a book, a thesis, a report, software and other kinds.
 
-For a new component, ask Claude Code for one.
+Point at a component and select **`</>`** to write its code under the live result. React, types, HTML and Tailwind classes have suggestions, errors and hover text there, and <kbd>Cmd</kbd> <kbd>S</kbd> formats the code. Claude Code can also make a component for you.
+
+Select the eye, in the editor or in the list, to hide a post. A hidden post stays in the repository, which is public, but the build leaves it out of the site.
 
 The editor exists only in development. The build leaves it out.

@@ -15,15 +15,16 @@ import { blogComponents } from "@/blogComponents";
 import Icon from "@/components/icon";
 import { markdownComponents } from "@/components/md";
 import { fetchCompiledMdx } from "./compiledMdx";
+import ComponentEditor from "./componentEditor";
 import type { RenderedBlock } from "./renderedBlocks";
 import { shownElements } from "./spacing";
 
-const COMPONENT_PATTERN = /^<[A-Z]/;
+const COMPONENT_PATTERN = /^<([A-Z]\w*)/;
+const TOOL_CLASS =
+	"inline-flex items-center justify-center size-9 rounded-md bg-surface-1 text-sm text-ink-muted hover:text-ink cursor-pointer";
 const CONTROLS = "a, button, input, select, summary, textarea";
 
-const blockComponents = { ...markdownComponents, ...blogComponents };
 const inlineComponents = {
-	...blockComponents,
 	p: ({ children }: PropsWithChildren) => children,
 };
 
@@ -71,7 +72,11 @@ function Content({ source, isInline }: { source: string; isInline: boolean }) {
 	const { default: renderContent } = use(mdxModule(source));
 
 	return renderContent({
-		components: isInline ? inlineComponents : blockComponents,
+		components: {
+			...markdownComponents,
+			...blogComponents,
+			...(isInline && inlineComponents),
+		},
 	});
 }
 
@@ -90,13 +95,18 @@ function MdxBlock({
 	source,
 	isInline,
 	edit,
+	isCodeOpen,
+	onCode,
 	onResize,
 }: Pick<RenderedBlock, "source" | "isInline" | "edit"> & {
+	isCodeOpen: boolean;
+	onCode: (tag: string | null) => void;
 	onResize: () => void;
 }) {
 	const shownSource = useDeferredValue(source);
 	const Wrapper = isInline ? "span" : "div";
 	const content = useRef<HTMLDivElement & HTMLSpanElement>(null);
+	const code = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		const element = content.current;
@@ -111,6 +121,7 @@ function MdxBlock({
 			});
 		});
 		observer.observe(element);
+		if (code.current) observer.observe(code.current);
 
 		return () => {
 			cancelAnimationFrame(frame);
@@ -118,7 +129,8 @@ function MdxBlock({
 		};
 	}, [isInline, onResize]);
 
-	const isComponent = COMPONENT_PATTERN.test(source);
+	const [, tag] = source.match(COMPONENT_PATTERN) ?? [];
+	const isComponent = tag !== undefined;
 
 	return (
 		<Wrapper
@@ -143,17 +155,38 @@ function MdxBlock({
 				</ProblemBoundary>
 			</Wrapper>
 			{isComponent && (
-				<button
-					type="button"
-					aria-label="edit this component"
-					className="absolute top-1 right-1 inline-flex items-center justify-center size-9 rounded-md bg-surface-1 text-sm text-ink-muted opacity-0 hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
-					onMouseDown={(event) => {
-						event.preventDefault();
-						edit(event.currentTarget);
-					}}
-				>
-					<Icon variant="pen" />
-				</button>
+				<div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+					{tag in blogComponents && (
+						<button
+							type="button"
+							aria-label={isCodeOpen ? "close the code" : "open the code"}
+							title={isCodeOpen ? "close the code" : "open the code"}
+							className={TOOL_CLASS}
+							onClick={() => onCode(isCodeOpen ? null : tag)}
+						>
+							<Icon variant="code" />
+						</button>
+					)}
+					<button
+						type="button"
+						aria-label="edit this component"
+						title="edit the tag"
+						className={TOOL_CLASS}
+						onMouseDown={(event) => {
+							event.preventDefault();
+							edit(event.currentTarget);
+						}}
+					>
+						<Icon variant="pen" />
+					</button>
+				</div>
+			)}
+			{!isInline && (
+				<div ref={code}>
+					{isComponent && isCodeOpen && (
+						<ComponentEditor tag={tag} onClose={() => onCode(null)} />
+					)}
+				</div>
 			)}
 		</Wrapper>
 	);
