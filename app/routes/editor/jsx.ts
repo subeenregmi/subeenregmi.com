@@ -1,4 +1,4 @@
-import { ensureSyntaxTree } from "@codemirror/language";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { type EditorState, Text } from "@codemirror/state";
 import { blogComponents } from "@/blogComponents";
 import { closestNode } from "./closestNode";
@@ -13,6 +13,9 @@ const USES_NAMES_PATTERN = /\{|<[A-Z]/;
 const CODE_NODES = ["FencedCode", "InlineCode", "ModuleCode", ...FORMULAS];
 const CLOSERS: Record<string, string> = { "{": "}", '"': '"', "'": "'" };
 export const PARSE_MS = 200;
+
+export const treeOf = (state: EditorState, to: number) =>
+	ensureSyntaxTree(state, to, PARSE_MS) ?? syntaxTree(state);
 export const TEXT_BLOCKS = ["BlockMath", "FencedCode"];
 
 export interface TextRange {

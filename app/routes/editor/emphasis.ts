@@ -1,4 +1,3 @@
-import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import {
 	type ChangeSpec,
 	EditorSelection,
@@ -6,7 +5,7 @@ import {
 	type StateCommand,
 } from "@codemirror/state";
 import { closestNode } from "./closestNode";
-import { PARSE_MS, type TextRange } from "./jsx";
+import { type TextRange, treeOf } from "./jsx";
 
 const TEXT_BLOCK_PATTERN =
 	/^(?:Paragraph|Task|TableCell|(?:ATX|Setext)Heading\d)$/;
@@ -19,9 +18,6 @@ const WORD_PATTERN = /[^\s*]/g;
 const STARS_BEFORE_PATTERN = /\**$/;
 const STARS_AFTER_PATTERN = /^\**/;
 const WORD_START_PATTERN = /^[\p{L}\p{N}]/u;
-
-const treeOf = (state: EditorState, to: number) =>
-	ensureSyntaxTree(state, to, PARSE_MS) ?? syntaxTree(state);
 
 function emphasisRanges(
 	state: EditorState,
@@ -70,15 +66,10 @@ export function textParts(state: EditorState, selected: TextRange) {
 const hasMark = (stars: string, count: number) =>
 	count === 1 ? stars.length % 2 === 1 : stars.length >= 2;
 
-function starsAround(state: EditorState, cursor: number) {
-	const line = state.doc.lineAt(cursor);
-	const before = state.sliceDoc(line.from, cursor);
-	const after = state.sliceDoc(cursor, line.to);
+function starsAfter(state: EditorState, cursor: number) {
+	const after = state.sliceDoc(cursor, state.doc.lineAt(cursor).to);
 
-	return {
-		starsBefore: before.match(STARS_BEFORE_PATTERN)?.[0] ?? "",
-		starsAfter: after.match(STARS_AFTER_PATTERN)?.[0] ?? "",
-	};
+	return after.match(STARS_AFTER_PATTERN)?.[0] ?? "";
 }
 
 const markAround = (state: EditorState, cursor: number) => {
@@ -102,16 +93,17 @@ function typedMarks(
 ): TextRange[] {
 	const line = state.doc.lineAt(cursor);
 	const before = state.sliceDoc(line.from, cursor);
-	const { starsBefore, starsAfter } = starsAround(state, cursor);
-	if (!hasMark(starsAfter, count)) return [];
+	const closing = starsAfter(state, cursor);
+	if (!hasMark(closing, count)) return [];
 
 	const to = cursor + count;
-	if (hasMark(starsBefore, count)) return [{ from: cursor - count, to }];
+	const opening = before.match(STARS_BEFORE_PATTERN)?.[0] ?? "";
+	if (hasMark(opening, count)) return [{ from: cursor - count, to }];
 
 	const open = before.lastIndexOf("*".repeat(count));
 	const marked = before.slice(open + count);
 	const isOpen = open !== -1 && marked.trimStart() === marked;
-	const next = state.sliceDoc(cursor + starsAfter.length, line.to);
+	const next = state.sliceDoc(cursor + closing.length, line.to);
 	const isClosing = !WORD_START_PATTERN.test(next);
 	return isOpen && isClosing ? [{ from: line.from + open, to }] : [];
 }
@@ -181,17 +173,18 @@ export const toggleStars =
 		};
 
 		const toggled = state.changeByRange((range) => {
-			const { starsAfter } = starsAround(state, range.head);
 			const isLeavingMarks =
 				range.empty &&
 				markAround(state, range.head) !== null &&
-				hasMark(starsAfter, count);
+				hasMark(starsAfter(state, range.head), count);
 			if (isLeavingMarks)
 				return { range: EditorSelection.cursor(range.head + count) };
 
 			const atCursor = cursorPart(state, range.head);
 			const selected = range.empty ? [atCursor] : textParts(state, range);
 			const parts = selected.map((part) => partWithMarks(state, part, count));
+			if (parts.length === 0) return { range };
+
 			const isMarked = parts.every((part) => part.isMarked);
 
 			const changes: ChangeSpec[] = [];
@@ -208,16 +201,14 @@ export const toggleStars =
 				shift += insert.length - (to - from);
 			}
 
-			const [first] = texts;
-			const last = texts.at(-1);
-			if (!first || !last) return { range };
-
-			const cursor = first.from + Math.max(range.head - atCursor.from, 0);
+			const { from } = texts[0];
+			const { to } = texts[texts.length - 1];
+			const cursor = from + Math.max(range.head - atCursor.from, 0);
 			return {
 				changes,
 				range: range.empty
 					? EditorSelection.cursor(cursor)
-					: EditorSelection.range(first.from, last.to),
+					: EditorSelection.range(from, to),
 			};
 		});
 
