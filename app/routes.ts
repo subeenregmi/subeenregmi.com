@@ -17,6 +17,7 @@ const blogRoutes = import.meta.env.DEV
 				route("api/papers/:uri", "routes/editor/papers.ts"),
 				route("api/references/:uri?", "routes/editor/references.ts"),
 				route("api/syntax", "routes/editor/syntax.ts"),
+				route("api/highlight", "routes/editor/highlight.ts"),
 				route("images", "routes/editor/images.ts"),
 				route("blogs", "routes/editor/blogsPage.tsx"),
 				route("blog/:uri", "routes/editor/viewPage.tsx"),

@@ -22,6 +22,7 @@ import type { EditorView, ViewUpdate } from "@codemirror/view";
 import { jsxOf } from "./jsx";
 
 const EVENT = "site:language-server";
+const COMPONENT_PATTERN = /^\/app\/components\/blog\/(\w+)\//;
 const LANGUAGE = "typescriptreact";
 const CODE_LANGUAGES = ["ts", "tsx", "typescript", LANGUAGE];
 const TIMEOUT_MS = 20_000;
@@ -52,6 +53,12 @@ interface Report {
 
 const sentCode = Facet.define<CodeOf, CodeOf>({
 	combine: ([codeOf = ({ doc }) => doc]) => codeOf,
+});
+
+type OpenComponent = (folder: string) => void;
+
+export const openComponent = Facet.define<OpenComponent, OpenComponent>({
+	combine: ([open = () => {}]) => open,
 });
 
 const transport: Transport = {
@@ -87,6 +94,14 @@ class OpenFiles extends Workspace {
 	closeFile(uri: string, view: EditorView) {
 		this.files = this.files.filter((file) => file.view !== view);
 		this.client.didClose(uri);
+	}
+
+	async displayFile(uri: string) {
+		const [, folder] = uri.match(COMPONENT_PATTERN) ?? [];
+		const view = this.files.find((file) => file.view.hasFocus)?.view;
+		if (folder) view?.state.facet(openComponent)(folder);
+
+		return null;
 	}
 
 	syncFiles() {
@@ -191,7 +206,7 @@ const tagHelp = new Compartment();
 export const noTagHelp = tagHelp.of([]);
 
 export function startTagHelp(view: EditorView) {
-	if (LSPPlugin.get(view)) return;
+	if (LSPPlugin.get(view) || jsxOf(view.state) === null) return;
 
 	const uri = `/blogs/post-${Date.now()}.tsx`;
 	view.dispatch({

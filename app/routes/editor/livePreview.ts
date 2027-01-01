@@ -49,7 +49,13 @@ const LIST_ITEM_PATTERN = /^\s*(?:[-*+]|\d+[.)]) /;
 const BLOCKS_WITH_LIVE_RESULT = ["BlockMath", "Component", "Image"];
 const RENDERED_BLOCKS = ["BlockMath", "FencedCode", "HorizontalRule", "Table"];
 const HIDDEN_MARKS = ["CodeMark", "EmphasisMark", "StrikethroughMark"];
-const INLINE_SOURCES = ["Citation", "HTMLBlock", "HTMLTag", "InlineMath"];
+const INLINE_SOURCES = [
+	"Citation",
+	"Expression",
+	"HTMLBlock",
+	"HTMLTag",
+	"InlineMath",
+];
 
 interface Preview {
 	blocks: Block[];
@@ -225,8 +231,10 @@ const startEditing = StateEffect.define();
 
 const isEditing = StateField.define<boolean>({
 	create: () => false,
-	update: (value, { effects }) =>
-		value || effects.some((effect) => effect.is(startEditing)),
+	update: (value, transaction) =>
+		value ||
+		transaction.isUserEvent("input") ||
+		transaction.effects.some((effect) => effect.is(startEditing)),
 });
 
 export const formulaTooltip = (renderedBlocks: RenderedBlocks) =>
@@ -424,6 +432,7 @@ function createPreview(
 			if (INLINE_SOURCES.includes(name)) {
 				decorations.push(inlineSource.range(from, to));
 			}
+			if (name === "Expression") return false;
 
 			if (name === "InlineMath" || name === "Image") {
 				if (isActive(node)) return false;

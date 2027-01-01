@@ -17,7 +17,6 @@ import {
 	markdown,
 } from "@codemirror/lang-markdown";
 import { foldGutter, foldKeymap, indentUnit } from "@codemirror/language";
-import { languages } from "@codemirror/language-data";
 import {
 	dropCursor,
 	EditorView,
@@ -36,6 +35,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { paperHint, pastePaper } from "./citing";
+import { codeColors } from "./codeColors";
 import { endMarkup, insertLink, toggleStars, toggleTask } from "./commands";
 import { completions } from "./completions";
 import ComponentEditor from "./componentEditor";
@@ -48,15 +48,17 @@ import {
 import { fetchJsonOrFail } from "./fetchJson";
 import { foldMark, foldModuleCode, moduleFolds } from "./folds";
 import { fetchSyntax } from "./hints";
-import { jsxOf } from "./jsx";
-import { noTagHelp, startTagHelp } from "./languageClient";
+import { tagOf } from "./jsx";
+import { languageActions } from "./languageActions";
+import { noTagHelp, openComponent, startTagHelp } from "./languageClient";
 import { followAnchors, followLinks, linkHint } from "./links";
 import { editingState, formulaTooltip, livePreview } from "./livePreview";
-import { mdxSyntax } from "./markdownSyntax";
+import { mdxComments, mdxSyntax } from "./markdownSyntax";
 import MdxBlock from "./mdxBlock";
 import { type Place, positionAfter } from "./place";
 import { problems } from "./problems";
 import { RenderedBlocks } from "./renderedBlocks";
+import { closePostTags, linkedTags, wrapSelection } from "./tagTyping";
 
 const continueMarkup = insertNewlineContinueMarkupCommand({
 	nonTightLists: false,
@@ -90,6 +92,7 @@ const imageFiles = (transfer: DataTransfer | null) =>
 interface OpenCode {
 	tag: string;
 	element?: HTMLElement;
+	isLoose?: boolean;
 }
 
 interface MarkdownEditorProps {
@@ -156,7 +159,6 @@ export default function MarkdownEditor({
 					: [moduleFolds, livePreview(renderedBlocks, openReference)],
 				editorTheme,
 				markdown({
-					codeLanguages: languages,
 					completeHTMLTags: false,
 					addKeymap: false,
 					extensions: [GFM, mdxSyntax],
@@ -168,6 +170,15 @@ export default function MarkdownEditor({
 				paperHint,
 				problems,
 				noTagHelp,
+				codeColors,
+				languageActions,
+				openComponent.of((folder) =>
+					setOpenCode({ tag: tagOf(folder), isLoose: true }),
+				),
+				closePostTags,
+				linkedTags,
+				wrapSelection,
+				mdxComments,
 				followLinks,
 				followAnchors,
 				dropCursor(),
@@ -196,8 +207,11 @@ export default function MarkdownEditor({
 					"aria-label": "post",
 					spellcheck: String(!isCodeOnly),
 				}),
-				EditorView.updateListener.of(({ docChanged, state }) => {
-					if (docChanged) reportChange(state.doc.toString());
+				EditorView.updateListener.of(({ docChanged, state, view }) => {
+					if (!docChanged) return;
+
+					reportChange(state.doc.toString());
+					startTagHelp(view);
 				}),
 				EditorView.domEventHandlers({
 					paste: ({ clipboardData }, view) =>
@@ -218,7 +232,7 @@ export default function MarkdownEditor({
 		});
 		editor.current = view;
 		fetchSyntax().catch(() => {});
-		if (jsxOf(view.state) !== null) startTagHelp(view);
+		startTagHelp(view);
 		if (!isCodeOnly) foldModuleCode(view);
 
 		if (place.cursor !== null) {
@@ -259,7 +273,7 @@ export default function MarkdownEditor({
 					id,
 				),
 			)}
-			{openCode && codeBlock?.isInline && (
+			{openCode && (codeBlock?.isInline ?? openCode.isLoose) && (
 				<div className="sticky bottom-3 z-10">
 					<ComponentEditor
 						tag={openCode.tag}
