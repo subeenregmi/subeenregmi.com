@@ -102,6 +102,44 @@ async function openTestSocket() {
 	return socket;
 }
 
+async function openTestLanguageClient() {
+	const socket = await openTestSocket();
+	const event = "site:language-server";
+	const problems = new Set<string>();
+	socket.addEventListener("message", ({ data }) => {
+		const message = JSON.parse(data);
+		if (message.event !== event) return;
+
+		const { params } = JSON.parse(message.data);
+		for (const problem of params?.diagnostics ?? []) {
+			problems.add(problem.message);
+		}
+	});
+
+	const tell = (id: number | undefined, method: string, params: object) =>
+		socket.send(
+			JSON.stringify({
+				type: "custom",
+				event,
+				data: JSON.stringify({ id, method, params }),
+			}),
+		);
+	const ask = async (id: number, method: string, params: object) => {
+		tell(id, method, params);
+		for await (const [{ data }] of on(socket, "message", {
+			signal: AbortSignal.timeout(ANSWER_MS),
+		})) {
+			const message = JSON.parse(data);
+			if (message.event !== event) continue;
+
+			const answer = JSON.parse(message.data);
+			if (answer.id === id) return answer.result ?? answer.error?.message;
+		}
+	};
+
+	return { tell, ask, problems, close: () => socket.close() };
+}
+
 before(async () => {
 	testSite = mkdtempSync(join(tmpdir(), "editor-test-"));
 
@@ -138,6 +176,29 @@ before(async () => {
 after(() => {
 	testServer.kill();
 	rmSync(testSite, { recursive: true });
+});
+
+test("a new post on a freshly started site does not reload the page", async () => {
+	const openTestStyles = async () => {
+		const headers = { "Sec-Fetch-Dest": "script" };
+		await (await fetch(`${testUrl}/app/app.css`, { headers })).text();
+	};
+	const file = testFile("blogs/test-unread.mdx");
+	writeFileSync(file, SUGGESTED_TEST_POST);
+	await setTimeout(WATCH_MS);
+	await openTestStyles();
+
+	const socket = await openTestSocket();
+	const messages: string[] = [];
+	socket.addEventListener("message", ({ data }) => {
+		messages.push(JSON.parse(data).type);
+	});
+	writeFileSync(file, `${SUGGESTED_TEST_POST}More.\n`);
+	await setTimeout(WATCH_MS);
+	socket.close();
+
+	assert.ok(messages.includes("update"));
+	assert.ok(!messages.includes("full-reload"));
 });
 
 test("a save writes the post file, wrapped at 80 columns", async () => {
@@ -314,6 +375,24 @@ test("a save does not reload the page after the post file was replaced", async (
 	socket.close();
 
 	assert.deepEqual([...new Set(messages)].sort(), ["custom", "update"]);
+});
+
+test("the post page never shows the words from before a save", async () => {
+	const { result: saved } = await saveTestPost("test-words", {
+		body: "old words",
+	});
+	await setTimeout(WATCH_MS);
+	const url = `${testUrl}/blog/test-words`;
+	const headers = { Accept: "text/html" };
+	assert.match(await (await fetch(url, { headers })).text(), /old words/);
+
+	await saveTestPost("test-words", { body: "new words" }, saved);
+	const atOnce = await fetch(url, { headers });
+	await setTimeout(WATCH_MS);
+	const later = await fetch(url, { headers });
+
+	assert.doesNotMatch(await atOnce.text(), /old words/);
+	assert.match(await later.text(), /new words/);
 });
 
 test("a changed URL moves the post and its references", async () => {
@@ -621,28 +700,7 @@ title: 'x', hidden: true,
 });
 
 test("the editor suggests a component's props, its classes and its imports", async () => {
-	const socket = await openTestSocket();
-	const event = "site:language-server";
-	const tell = (id: number | undefined, method: string, params: object) =>
-		socket.send(
-			JSON.stringify({
-				type: "custom",
-				event,
-				data: JSON.stringify({ id, method, params }),
-			}),
-		);
-	const ask = async (id: number, method: string, params: object) => {
-		tell(id, method, params);
-		for await (const [{ data }] of on(socket, "message", {
-			signal: AbortSignal.timeout(ANSWER_MS),
-		})) {
-			const message = JSON.parse(data);
-			if (message.event !== event) continue;
-
-			const answer = JSON.parse(message.data);
-			if (answer.id === id) return answer.result;
-		}
-	};
+	const { tell, ask, close } = await openTestLanguageClient();
 	const textDocument = { uri: "/app/components/blog/testChart/other.tsx" };
 	const lines = [
 		'import Chart from ".";',
@@ -672,7 +730,7 @@ test("the editor suggests a component's props, its classes and its imports", asy
 	const [hook] = await suggestionsAt(3, 3, "useSta");
 	const [closest] = await suggestionsAt(4, 2, "p-2 b");
 	const { additionalTextEdits } = await ask(5, "completionItem/resolve", hook);
-	socket.close();
+	close();
 
 	assert.equal(prop.label, "size?");
 	assert.equal(classNames[0].label, "bg-sblue");
@@ -686,6 +744,83 @@ test("the editor suggests a component's props, its classes and its imports", asy
 		additionalTextEdits[0].newText,
 		/import \{ useState \} from "react"/,
 	);
+});
+
+test("the editor names files, shows problems and fixes, renames and formats code", async () => {
+	writeFileSync(testFile("public/images/test-photo.png"), "pixels");
+	const { tell, ask, problems, close } = await openTestLanguageClient();
+	const textDocument = { uri: "/app/components/blog/testChart/tidy.tsx" };
+	const lines = [
+		'import { useMemo } from "react";',
+		'import Chart from ".";',
+		"const own = [1,2];",
+		'const a = <img src="/images/test-p" alt="" />;',
+		'const b = <img src="/images/none.png" />;',
+		'const c = <p className="bg-sblue">{own}{useState(1)}</p>;',
+		"const d = <Chart size={1} />;",
+	];
+	const at = (line: number, after: string) => ({
+		textDocument,
+		position: { line, character: lines[line].indexOf(after) + after.length },
+	});
+	tell(undefined, "textDocument/didOpen", {
+		textDocument: { ...textDocument, text: lines.join("\n"), version: 0 },
+	});
+	while (problems.size < 5) await setTimeout(WATCH_MS);
+
+	const files = await ask(1, "textDocument/completion", at(3, "test-p"));
+	const { position } = at(5, "useSt");
+	const fixes = await ask(2, "textDocument/codeAction", {
+		textDocument,
+		range: { start: position, end: position },
+		context: { diagnostics: [] },
+	});
+	const renamed = await ask(3, "textDocument/rename", {
+		...at(2, "ow"),
+		newName: "other",
+	});
+	const shared = await ask(4, "textDocument/rename", {
+		...at(6, "si"),
+		newName: "other",
+	});
+	const colors = await ask(5, "textDocument/documentColor", { textDocument });
+	const edits = await ask(6, "textDocument/formatting", {
+		textDocument,
+		options: { tabSize: 4, insertSpaces: false },
+	});
+	close();
+
+	assert.deepEqual(
+		files.items.map(({ label }: { label: string }) => label),
+		["test-photo.png"],
+	);
+	assert.ok(problems.has("there is no file public/images/none.png"));
+	assert.ok([...problems].some((text) => text.includes("alternative")));
+	assert.equal(fixes[0].title, 'Update import from "react"');
+	assert.equal(renamed.changes[textDocument.uri].length, 2);
+	assert.equal(shared, "other files use this name too");
+	assert.equal(colors.length, 1);
+	assert.equal(edits[0].newText, "1, 2");
+});
+
+test("console code keeps the site's own colours, in the editor and on the page", async () => {
+	const { result } = await sendTestRequest(
+		"/api/highlight",
+		"POST",
+		JSON.stringify({ language: "console", code: "$ sudo ls" }),
+	);
+	await saveTestPost("test-console", {
+		body: "```console\n$ sudo ls\n```",
+	});
+	await setTimeout(WATCH_MS);
+	const page = await fetch(`${testUrl}/blog/test-console`);
+
+	assert.deepEqual(result[2], {
+		from: 2,
+		to: 6,
+		color: "var(--color-sred)",
+	});
+	assert.match(await page.text(), /color:var\(--color-sred\)"> ?sudo</);
 });
 
 test("a component is made and saved, and broken or old code is refused", async () => {
