@@ -21,12 +21,12 @@ import { citedKeys, withNumbers } from "./citing";
 import { closestNode } from "./closestNode";
 import { LIST_ITEM_PADDING_PX } from "./editorTheme";
 import { FOOTNOTE_ID, footnoteMark, footnotesOf } from "./footnotes";
-import { componentEnd, FORMULAS } from "./markdownSyntax";
+import { componentRanges, TEXT_BLOCKS, type TextRange } from "./jsx";
+import { FORMULAS } from "./markdownSyntax";
 import type { RenderedBlocks } from "./renderedBlocks";
 import { type Block, blockGaps, gapBetween, measureGaps } from "./spacing";
 
 const PARSE_MS = 200;
-const COMPONENT_START_PATTERN = /^<[A-Za-z]/gm;
 const LIST_INDENT_REM = 2;
 const HEADING_PATTERN = /^(?:ATX|Setext)Heading(\d)$/;
 const NUMBER_PATTERN = /^(#+\s+)([\d.]+\s+)/;
@@ -36,13 +36,7 @@ const LIST_ITEM_PATTERN = /^\s*(?:[-*+]|\d+[.)]) /;
 
 const BLOCKS_WITH_LIVE_RESULT = ["BlockMath", "Component", "Image"];
 const RENDERED_BLOCKS = ["BlockMath", "FencedCode", "HorizontalRule", "Table"];
-const TEXT_BLOCKS = ["BlockMath", "FencedCode"];
 const HIDDEN_MARKS = ["CodeMark", "EmphasisMark", "StrikethroughMark"];
-
-interface TextRange {
-	from: number;
-	to: number;
-}
 
 interface Preview {
 	blocks: Block[];
@@ -284,23 +278,6 @@ export const editingState: Extension = [
 		focusing ? startEditing.of(null) : null,
 	),
 ];
-
-function componentRanges(state: EditorState) {
-	const text = state.doc.toString();
-	const ranges: TextRange[] = [];
-
-	for (const { index: from } of text.matchAll(COMPONENT_START_PATTERN)) {
-		const isNested = from < (ranges.at(-1)?.to ?? 0);
-		if (isNested) continue;
-
-		if (closestNode(state, from, 1, TEXT_BLOCKS)) continue;
-
-		const to = componentEnd(text, from);
-		if (to !== null) ranges.push({ from, to });
-	}
-
-	return ranges;
-}
 
 function createPreview(
 	state: EditorState,

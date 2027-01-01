@@ -11,7 +11,7 @@ import {
 } from "@codemirror/commands";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { useBeforeUnload, useSearchParams } from "react-router";
+import { useBeforeUnload } from "react-router";
 import BlogLayout from "@/components/blogLayout";
 import { PROSE_CLASS } from "@/components/md";
 import type { Route } from "./+types/referencesPage";
@@ -29,7 +29,7 @@ export const meta: Route.MetaFunction = () => [
 	{ title: "references | subeen regmi" },
 ];
 
-export const loader = () => readLibrary();
+export const loader = ({ params }: Route.LoaderArgs) => readLibrary(params.uri);
 
 const keysOf = (bibtex: string) =>
 	[...bibtex.matchAll(KEY_PATTERN)].map(([, key]) => key);
@@ -48,15 +48,17 @@ function showEntry(view: EditorView, key: string) {
 	view.focus();
 }
 
-export default function ReferencesPage({ loaderData }: Route.ComponentProps) {
+export default function ReferencesPage({
+	loaderData,
+	params: { uri },
+}: Route.ComponentProps) {
 	const container = useRef<HTMLDivElement>(null);
 	const editor = useRef<EditorView>(null);
 	const [bibtex, setBibtex] = useState(loaderData.bibtex);
 	const [saved, setSaved] = useState(loaderData);
 	const [status, setStatus] = useState("");
+	const [saveProblem, setSaveProblem] = useState("");
 	const [isInBrowser, setIsInBrowser] = useState(false);
-	const [searchParams] = useSearchParams();
-	const openedFrom = searchParams.get("post");
 
 	const showProblem = ({ message }: Error) => setStatus(message);
 
@@ -69,7 +71,7 @@ export default function ReferencesPage({ loaderData }: Route.ComponentProps) {
 			if (!isOwnLine || !isLink) return false;
 
 			setStatus("looking it up");
-			fetchJsonOrFail("/api/papers", { method: "PUT", body: text })
+			fetchJsonOrFail(`/api/papers/${uri}`, { method: "PUT", body: text })
 				.then(({ key, entry }) => {
 					if (entry) view.dispatch({ changes: { from, to, insert: entry } });
 					showEntry(view, key);
@@ -115,19 +117,22 @@ export default function ReferencesPage({ loaderData }: Route.ComponentProps) {
 	}, []);
 
 	useEffect(() => {
-		if (bibtex === saved.bibtex) return;
+		if (bibtex === saved.bibtex) {
+			setSaveProblem("");
+			return;
+		}
 
 		const timer = setTimeout(() => {
 			const body = JSON.stringify({ bibtex, revision: saved.revision });
-			fetchJsonOrFail("/api/library", { method: "PUT", body })
+			fetchJsonOrFail(`/api/library/${uri}`, { method: "PUT", body })
 				.then(({ revision }) => {
 					setSaved({ bibtex, revision });
 					setStatus("saved");
 				})
-				.catch(({ message }) => setStatus(`not saved, ${message}`));
+				.catch(({ message }) => setSaveProblem(`not saved, ${message}`));
 		}, SAVE_DELAY_MS);
 		return () => clearTimeout(timer);
-	}, [bibtex, saved]);
+	}, [uri, bibtex, saved]);
 
 	useBeforeUnload((event) => {
 		if (bibtex !== saved.bibtex) event.preventDefault();
@@ -140,20 +145,20 @@ export default function ReferencesPage({ loaderData }: Route.ComponentProps) {
 			<h1 className="text-3xl/8.5 md:text-[3.25rem]/13 font-bold">
 				references
 			</h1>
-			<div className="sticky top-0 z-10 mt-1 py-2 bg-page flex flex-wrap items-baseline gap-x-4 font-code text-sm text-ink-muted">
-				{openedFrom && (
-					<a
-						href={`/editor/${openedFrom}`}
-						className="hover:text-ink underline underline-offset-[2.5px]"
-					>
-						← back to post
-					</a>
-				)}
+			<div className="sticky top-0 z-10 mt-1 py-2 bg-page flex flex-wrap md:flex-nowrap items-baseline gap-x-4 font-code text-sm text-ink-muted">
+				<a
+					href={`/editor/${uri}`}
+					className="shrink-0 hover:text-ink underline underline-offset-[2.5px]"
+				>
+					← back to post
+				</a>
 				<a href="/blogs" className="hover:text-ink-soft">
 					blogs
 				</a>
-				<span className="grow text-ink-soft">blogs/references.bib</span>
-				<output>{status}</output>
+				<span className="grow shrink-0 text-ink-soft">blogs/{uri}.bib</span>
+				<output className="min-w-0 truncate" title={saveProblem || status}>
+					{saveProblem || status}
+				</output>
 			</div>
 			<hr className="mt-4 mb-6" />
 			<div ref={container} />

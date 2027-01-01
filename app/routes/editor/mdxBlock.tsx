@@ -1,47 +1,86 @@
 import { run } from "@mdx-js/mdx";
-import type { MDXModule } from "mdx/types";
+import type { MDXContent } from "mdx/types";
 import {
 	Component,
 	memo,
 	type PropsWithChildren,
-	Suspense,
-	use,
-	useDeferredValue,
 	useEffect,
 	useRef,
+	useState,
 } from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { blogComponents } from "@/blogComponents";
 import Icon from "@/components/icon";
 import { markdownComponents } from "@/components/md";
 import { fetchCompiledMdx } from "./compiledMdx";
+import ComponentEditor from "./componentEditor";
 import type { RenderedBlock } from "./renderedBlocks";
 import { shownElements } from "./spacing";
 
-const COMPONENT_PATTERN = /^<[A-Z]/;
+const COMPONENT_PATTERN = /^<([A-Z]\w*)/;
+const TOOL_CLASS =
+	"inline-flex items-center justify-center size-9 rounded-md bg-surface-1 text-sm text-ink-muted hover:text-ink cursor-pointer";
 const CONTROLS = "a, button, input, select, summary, textarea";
 
-const blockComponents = { ...markdownComponents, ...blogComponents };
 const inlineComponents = {
-	...blockComponents,
 	p: ({ children }: PropsWithChildren) => children,
 };
 
-const mdxModules = new Map<string, Promise<MDXModule>>();
+type Rendered =
+	| { source: string; renderContent: MDXContent }
+	| { source: string; problem: { message: string } };
 
-async function fetchMdxModule(source: string) {
-	const compiled = await fetchCompiledMdx(source);
-	if ("problem" in compiled) throw new Error(compiled.problem.message);
+const renderings = new Map<string, Promise<Rendered>>();
+const finished = new Map<string, Rendered>();
 
-	return run(compiled.code, { ...jsxRuntime, baseUrl: window.location.href });
+async function fetchRendered(source: string): Promise<Rendered> {
+	try {
+		const compiled = await fetchCompiledMdx(source);
+		if ("problem" in compiled) throw new Error(compiled.problem.message);
+
+		const baseUrl = window.location.href;
+		const module = await run(compiled.code, { ...jsxRuntime, baseUrl });
+		return { source, renderContent: module.default };
+	} catch (problem) {
+		const { message } = problem as Error;
+
+		return { source, problem: { message } };
+	}
 }
 
-function mdxModule(source: string) {
-	const module = mdxModules.get(source) ?? fetchMdxModule(source);
-	mdxModules.set(source, module);
+function renderingOf(source: string) {
+	const known = renderings.get(source);
+	if (known) return known;
 
-	return module;
+	const rendering = fetchRendered(source).then((rendered) => {
+		finished.set(source, rendered);
+
+		return rendered;
+	});
+	renderings.set(source, rendering);
+	return rendering;
 }
+
+function useRendered(source: string) {
+	const [latest, setLatest] = useState<Rendered>();
+
+	useEffect(() => {
+		let isCurrent = true;
+		renderingOf(source).then((rendered) => {
+			if (isCurrent) setLatest(rendered);
+		});
+
+		return () => {
+			isCurrent = false;
+		};
+	}, [source]);
+
+	return finished.get(source) ?? latest;
+}
+
+const Problem = ({ message }: { message: string }) => (
+	<span className="font-code text-base text-sred">{message}</span>
+);
 
 class ProblemBoundary extends Component<
 	PropsWithChildren<{ source: string }>,
@@ -59,20 +98,46 @@ class ProblemBoundary extends Component<
 
 	render() {
 		const { problem } = this.state;
-		if (!problem) return this.props.children;
 
-		return (
-			<span className="font-code text-base text-sred">{problem.message}</span>
+		return problem ? (
+			<Problem message={problem.message} />
+		) : (
+			this.props.children
 		);
 	}
 }
 
-function Content({ source, isInline }: { source: string; isInline: boolean }) {
-	const { default: renderContent } = use(mdxModule(source));
+interface ContentProps {
+	renderContent: MDXContent;
+	isInline: boolean;
+}
 
-	return renderContent({
-		components: isInline ? inlineComponents : blockComponents,
+const Content = ({ renderContent, isInline }: ContentProps) =>
+	renderContent({
+		components: {
+			...markdownComponents,
+			...blogComponents,
+			...(isInline && inlineComponents),
+		},
 	});
+
+export function RenderedMdx({
+	source,
+	isInline = false,
+}: {
+	source: string;
+	isInline?: boolean;
+}) {
+	const rendered = useRendered(source);
+	if (!rendered) return null;
+
+	if ("problem" in rendered) return <Problem {...rendered.problem} />;
+
+	return (
+		<ProblemBoundary source={rendered.source}>
+			<Content renderContent={rendered.renderContent} isInline={isInline} />
+		</ProblemBoundary>
+	);
 }
 
 function trimOuterMargins(content: HTMLElement) {
@@ -90,13 +155,17 @@ function MdxBlock({
 	source,
 	isInline,
 	edit,
+	isCodeOpen,
+	onCode,
 	onResize,
 }: Pick<RenderedBlock, "source" | "isInline" | "edit"> & {
+	isCodeOpen: boolean;
+	onCode: (tag: string | null) => void;
 	onResize: () => void;
 }) {
-	const shownSource = useDeferredValue(source);
 	const Wrapper = isInline ? "span" : "div";
 	const content = useRef<HTMLDivElement & HTMLSpanElement>(null);
+	const code = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		const element = content.current;
@@ -111,6 +180,7 @@ function MdxBlock({
 			});
 		});
 		observer.observe(element);
+		if (code.current) observer.observe(code.current);
 
 		return () => {
 			cancelAnimationFrame(frame);
@@ -118,7 +188,8 @@ function MdxBlock({
 		};
 	}, [isInline, onResize]);
 
-	const isComponent = COMPONENT_PATTERN.test(source);
+	const [, tag] = source.match(COMPONENT_PATTERN) ?? [];
+	const isComponent = tag !== undefined;
 
 	return (
 		<Wrapper
@@ -136,35 +207,44 @@ function MdxBlock({
 				ref={content}
 				className={isInline ? "cm-rendered" : "cm-rendered flow-root"}
 			>
-				<ProblemBoundary source={shownSource}>
-					<Suspense>
-						<Content source={shownSource} isInline={isInline} />
-					</Suspense>
-				</ProblemBoundary>
+				<RenderedMdx source={source} isInline={isInline} />
 			</Wrapper>
 			{isComponent && (
-				<button
-					type="button"
-					aria-label="edit this component"
-					className="absolute top-1 right-1 inline-flex items-center justify-center size-9 rounded-md bg-surface-1 text-sm text-ink-muted opacity-0 hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
-					onMouseDown={(event) => {
-						event.preventDefault();
-						edit(event.currentTarget);
-					}}
-				>
-					<Icon variant="pen" />
-				</button>
+				<div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+					{tag in blogComponents && (
+						<button
+							type="button"
+							aria-label={isCodeOpen ? "close the code" : "open the code"}
+							title={isCodeOpen ? "close the code" : "open the code"}
+							className={TOOL_CLASS}
+							onClick={() => onCode(isCodeOpen ? null : tag)}
+						>
+							<Icon variant="code" />
+						</button>
+					)}
+					<button
+						type="button"
+						aria-label="edit this component"
+						title="edit the tag"
+						className={TOOL_CLASS}
+						onMouseDown={(event) => {
+							event.preventDefault();
+							edit(event.currentTarget);
+						}}
+					>
+						<Icon variant="pen" />
+					</button>
+				</div>
+			)}
+			{!isInline && (
+				<div ref={code}>
+					{isComponent && isCodeOpen && (
+						<ComponentEditor tag={tag} onClose={() => onCode(null)} />
+					)}
+				</div>
 			)}
 		</Wrapper>
 	);
 }
-
-export const RenderedMdx = ({ source }: { source: string }) => (
-	<ProblemBoundary source={source}>
-		<Suspense>
-			<Content source={source} isInline={false} />
-		</Suspense>
-	</ProblemBoundary>
-);
 
 export default memo(MdxBlock);

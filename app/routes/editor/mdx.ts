@@ -1,6 +1,7 @@
 import { createProcessor } from "@mdx-js/mdx";
 import { mdxOptions } from "../../../mdxOptions.ts";
 import type { Route } from "./+types/mdx";
+import { postPath } from "./posts.server";
 
 export type CompiledMdx =
 	| { code: string }
@@ -13,11 +14,13 @@ const mdxProcessor = createProcessor({
 
 export async function action({
 	request,
+	params,
 }: Route.ActionArgs): Promise<CompiledMdx> {
-	const source = await request.text();
+	const value = await request.text();
+	const path = params.uri && postPath(params.uri);
 
 	try {
-		return { code: String(await mdxProcessor.process(source)) };
+		return { code: String(await mdxProcessor.process({ value, path })) };
 	} catch (error) {
 		const { reason, place } = error as {
 			reason: string;

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
-	appendFileSync,
 	cpSync,
 	globSync,
 	mkdirSync,
@@ -54,14 +53,35 @@ const TEST_LIBRARY = `
 @phdthesis{doe, title={Doe Paper}, author={Doe, Jane}, year={1999}, school={Bath}}
 `;
 
+const HIDDEN_TEST_POST = `export const metadata = {
+	title: "Hidden title",
+	description: "Hidden description.",
+	date: new Date(Date.UTC(2099, 0, 2)),
+	hidden: true,
+}
+
+Hidden words.
+`;
+
+const OTHER_TEST_POST = `export const metadata = {
+	title: "Other post",
+	description: "Another test post.",
+	date: new Date(Date.UTC(2020, 0, 1)),
+}
+
+Words \\cite{doe}.
+`;
+
 const SITE_FILES = [
 	"app",
 	"blogs",
 	"citations.ts",
 	"figures.ts",
 	"highlighting.ts",
+	"languageServers.ts",
 	"mdxOptions.ts",
 	"package.json",
+	"publishedPosts.ts",
 	"react-router.config.ts",
 	"tsconfig.json",
 	"vite.config.ts",
@@ -91,8 +111,14 @@ before(() => {
 	}
 	symlinkSync(resolve("node_modules"), join(testSite, "node_modules"));
 	writeFileSync(join(testSite, "blogs/test-post.mdx"), TEST_POST);
+	writeFileSync(join(testSite, "blogs/test-secret.mdx"), HIDDEN_TEST_POST);
 	addTestComponent("app/components/blog/testChart", "published chart");
-	appendFileSync(join(testSite, "blogs/references.bib"), TEST_LIBRARY);
+	writeFileSync(join(testSite, "blogs/test-post.bib"), TEST_LIBRARY);
+	writeFileSync(join(testSite, "blogs/test-other.mdx"), OTHER_TEST_POST);
+	writeFileSync(
+		join(testSite, "blogs/test-other.bib"),
+		"@book{doe, title={Other Paper}, author={Poe, Pat}, year={2005}}",
+	);
 
 	execFileSync("node_modules/.bin/react-router", ["build"], { cwd: testSite });
 });
@@ -216,12 +242,40 @@ test("citations are numbered by first use and listed under a line", () => {
 	]);
 });
 
+test("two posts can use the same key for their own papers", () => {
+	const html = readTestPage("blog/test-other").replaceAll(/<[^>]*>/g, "");
+
+	assert.match(html, /P\. Poe, Other Paper, 2005\./);
+	assert.doesNotMatch(html, /Doe Paper/);
+});
+
 test("an image with a title shows it as a caption", () => {
 	const html = readTestPage("blog/test-post");
 
 	assert.match(
 		html,
 		/<figure class="picture"><img alt="A graph"[^>]*src="\/images\/graph\.png"[^>]*\/><figcaption>The <em>caption<\/em><\/figcaption><\/figure>/,
+	);
+});
+
+test("a hidden post is nowhere in the built site", () => {
+	const files = globSync("build/**/*", { cwd: testSite, withFileTypes: true })
+		.filter((file) => file.isFile())
+		.map(({ parentPath, name }) => join(parentPath, name));
+	const leaks = files.filter((path) =>
+		/hidden (title|description|words)|test-secret/i.test(
+			path + readFileSync(path, "utf8"),
+		),
+	);
+
+	assert.ok(files.length > 0);
+	assert.deepEqual(leaks, []);
+});
+
+test("only the public site counts visits", () => {
+	assert.match(
+		readTestPage("blogs"),
+		/<script [^>]*data-domains="subeenregmi\.com,www\.subeenregmi\.com"/,
 	);
 });
 
@@ -241,7 +295,10 @@ test("the built site has no editor", async () => {
 		"routes/blogs/blogs",
 		"routes/whoami/whoami",
 	]);
-	assert.equal(scripts.match(/new post|\/editor\//), null);
+	assert.equal(
+		scripts.match(/new post|\/editor\/|hide this post|language-server/),
+		null,
+	);
 	assert.doesNotMatch(styles, /field-sizing/);
 	assert.match(scripts, /published chart/);
 });

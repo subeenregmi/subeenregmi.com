@@ -1,4 +1,5 @@
 import { fetchJsonOrFail } from "./fetchJson";
+import { openPostUri } from "./openPost";
 import type { loader as loadReferences } from "./references";
 import type { loader as loadSyntax } from "./syntax";
 
@@ -17,4 +18,4 @@ export function fetchSyntax() {
 }
 
 export const fetchReferences = (): Promise<References> =>
-	fetchJsonOrFail("/api/references");
+	fetchJsonOrFail(`/api/references/${openPostUri()}`);

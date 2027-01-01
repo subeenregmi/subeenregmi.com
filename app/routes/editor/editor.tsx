@@ -9,6 +9,7 @@ import MarkdownEditor from "./markdownEditor";
 import type { Post, SavedPost } from "./posts.server";
 import { newPost, openPost } from "./posts.server";
 import { slugOf } from "./slug";
+import VisibilityToggle from "./visibilityToggle";
 
 const SAVE_DELAY_MS = 500;
 const PAGE_CHECK_MS = 100;
@@ -55,7 +56,7 @@ const LineField = ({
 		placeholder={label}
 		rows={1}
 		className={cn(
-			"block w-full resize-none field-sizing-content bg-transparent outline-none placeholder:text-ink-muted",
+			"block w-full -my-[0.25em] py-[0.25em] resize-none field-sizing-content bg-transparent outline-none placeholder:text-ink-muted",
 			className,
 		)}
 		value={value}
@@ -73,6 +74,7 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 	const [post, setPost] = useState<Post>(loaderData.post);
 	const [status, setStatus] = useState("");
 	const [problem, setProblem] = useState("");
+	const [saveProblem, setSaveProblem] = useState("");
 	const [isCodeOnly, setIsCodeOnly] = useState(false);
 
 	const savedPost = useRef<Post>(post);
@@ -81,13 +83,16 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 
 	const isNewPost = loaderData.saved === null;
 	const followsTitle = isNewPost && post.uri === slugOf(post.title);
-	const referencesUrl = `/references?post=${post.uri}`;
+	const referencesUrl = `/references/${post.uri}`;
+
+	const isSaved = () =>
+		JSON.stringify(savedPost.current) === JSON.stringify(post);
 
 	const save = () => {
 		saving.current = saving.current
 			.catch(() => {})
 			.then(async () => {
-				if (savedPost.current === post) return;
+				if (isSaved()) return;
 
 				if (post.uri === "") throw new Error("the post needs a title");
 
@@ -99,13 +104,14 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 
 				window.history.replaceState(null, "", `/editor/${post.uri}`);
 				setStatus("saved");
+				setSaveProblem("");
 			});
 
 		return saving.current;
 	};
 
 	const showProblem = ({ message }: Error) =>
-		setStatus(`not saved, ${message}`);
+		setSaveProblem(`not saved, ${message}`);
 
 	const openAfterSave = (url: string) => {
 		save()
@@ -120,15 +126,20 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a save starts only when the post changes
 	useEffect(() => {
-		if (savedPost.current === post) return;
+		if (isSaved()) {
+			setSaveProblem("");
+			return;
+		}
 
 		const timer = setTimeout(() => save().catch(showProblem), SAVE_DELAY_MS);
 		return () => clearTimeout(timer);
 	}, [post]);
 
 	useBeforeUnload((event) => {
-		if (savedPost.current !== post) event.preventDefault();
+		if (!isSaved()) event.preventDefault();
 	});
+
+	const message = problem || saveProblem || status;
 
 	return (
 		<BlogLayout>
@@ -149,7 +160,7 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 				onChange={(description) => setPost({ ...post, description })}
 				onEnter={() => focusOn("[aria-label=post]")}
 			/>
-			<div className="sticky top-0 z-10 mt-1 py-2 bg-page flex flex-wrap items-baseline gap-x-4 font-code text-sm text-ink-muted">
+			<div className="sticky top-0 z-10 mt-1 py-2 bg-page flex flex-wrap md:flex-nowrap items-baseline gap-x-4 font-code text-sm text-ink-muted">
 				<a
 					href="/blogs"
 					className="hover:text-ink-soft"
@@ -157,18 +168,20 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 				>
 					blogs
 				</a>
-				<a
-					href={referencesUrl}
-					className="hover:text-ink-soft"
-					onClick={saveAndOpen(referencesUrl)}
-				>
-					refs
-				</a>
-				<label className="flex grow">
+				{post.uri !== "" && (
+					<a
+						href={referencesUrl}
+						className="hover:text-ink-soft"
+						onClick={saveAndOpen(referencesUrl)}
+					>
+						refs
+					</a>
+				)}
+				<label className="flex grow shrink-0 min-w-36">
 					/blog/
 					<input
 						aria-label="url"
-						className="grow bg-transparent outline-none text-ink-soft"
+						className="w-0 grow bg-transparent outline-none text-ink-soft"
 						value={post.uri}
 						onChange={({ target }) => setPost({ ...post, uri: target.value })}
 					/>
@@ -183,7 +196,13 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 						if (target.value) setPost({ ...post, date: target.value });
 					}}
 				/>
-				<output>{problem || status}</output>
+				<output className="min-w-0 truncate" title={message}>
+					{message}
+				</output>
+				<VisibilityToggle
+					isHidden={post.hidden}
+					onToggle={() => setPost({ ...post, hidden: !post.hidden })}
+				/>
 				<button
 					type="button"
 					className="hover:text-ink cursor-pointer underline underline-offset-[2.5px]"

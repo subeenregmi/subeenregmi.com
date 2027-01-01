@@ -1,10 +1,18 @@
 import type { BlogMetadata } from "*.mdx";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { basename, extname } from "node:path";
 import { createProcessor, evaluate } from "@mdx-js/mdx";
 import * as jsxRuntime from "react/jsx-runtime";
+import { libraryOf } from "../../../citations.ts";
 import { mdxOptions } from "../../../mdxOptions.ts";
+import { METADATA_PATTERN } from "../../../publishedPosts.ts";
 import { unwrapProse, wrapProse } from "./prose.server.ts";
 import { slugOf } from "./slug.ts";
 
@@ -13,6 +21,7 @@ export interface Post {
 	title: string;
 	description: string;
 	date: string;
+	hidden: boolean;
 	body: string;
 }
 
@@ -36,14 +45,14 @@ const IMAGE_EXTENSIONS = [
 	".webp",
 ];
 const URI_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const METADATA_PATTERN = /^export const metadata = \{\n.*?^\}\n+/ms;
+const HIDDEN_LINE = "    hidden: true,\n";
 
 const mdxProcessor = createProcessor(mdxOptions);
 
 export const refusal = (message: string, status = 409) =>
 	Response.json({ message }, { status });
 
-function postPath(uri: string) {
+export function postPath(uri: string) {
 	if (URI_PATTERN.test(uri)) return `blogs/${uri}.mdx`;
 
 	throw refusal("the URL can hold only a-z, 0-9 and single hyphens", 400);
@@ -58,9 +67,9 @@ function readPostOrFail(uri: string) {
 	return { text, revision };
 }
 
-async function parseMdxOrFail(body: string) {
+async function parseMdxOrFail(body: string, path: string) {
 	try {
-		await mdxProcessor.process(body);
+		await mdxProcessor.process({ value: body, path });
 
 		return mdxProcessor.parse(body);
 	} catch (error) {
@@ -78,6 +87,7 @@ export const newPost = (): OpenPost => ({
 		title: "",
 		description: "",
 		date: dayOf(new Date()),
+		hidden: false,
 		body: "",
 	},
 	saved: null,
@@ -87,13 +97,13 @@ export async function openPost(uri: string): Promise<OpenPost> {
 	const { text, revision } = readPostOrFail(uri);
 	const [header = ""] = text.match(METADATA_PATTERN) ?? [];
 	const { metadata } = await evaluate(header, jsxRuntime);
-	const { title, description, date } = metadata as BlogMetadata;
+	const { title, description, date, hidden = false } = metadata as BlogMetadata;
 
 	const source = text.replace(header, "").trimEnd();
-	const body = unwrapProse(source, await parseMdxOrFail(source));
+	const body = unwrapProse(source, await parseMdxOrFail(source, postPath(uri)));
 
 	return {
-		post: { uri, title, description, date: dayOf(date), body },
+		post: { uri, title, description, date: dayOf(date), hidden, body },
 		saved: { uri, revision },
 	};
 }
@@ -101,14 +111,17 @@ export async function openPost(uri: string): Promise<OpenPost> {
 const quoted = (text: string) => `'${text.replaceAll(/[\\']/g, "\\$&")}'`;
 
 export async function savePost(
-	{ uri, title, description, date, body }: Post,
+	{ uri, title, description, date, hidden, body }: Post,
 	saved: SavedPost | null,
 ): Promise<SavedPost> {
 	const path = postPath(uri);
-	const tree = await parseMdxOrFail(body);
+	const savedPath = postPath(saved?.uri ?? uri);
+	const tree = await parseMdxOrFail(body, savedPath);
 
 	const isMoved = saved?.uri !== uri;
-	if (isMoved && existsSync(path)) {
+	const hasOtherLibrary = saved !== null && existsSync(libraryOf(path));
+	const isTaken = existsSync(path) || hasOtherLibrary;
+	if (isMoved && isTaken) {
 		throw refusal("another post already uses this URL");
 	}
 
@@ -122,13 +135,27 @@ export async function savePost(
     title: ${quoted(title)},
     description: ${quoted(description)},
     date: new Date(Date.UTC(${dayParts.join(", ")})),
-}
+${hidden ? HIDDEN_LINE : ""}}
 
 ${wrapProse(body, tree).trim()}
 `;
-	writeFileSync(path, text);
 
-	if (saved && isMoved) rmSync(postPath(saved.uri));
+	const library = libraryOf(savedPath);
+	if (isMoved && existsSync(library)) renameSync(library, libraryOf(path));
+
+	writeFileSync(path, text);
+	if (saved && isMoved) rmSync(savedPath);
+
+	return { uri, revision: readPostOrFail(uri).revision };
+}
+
+export function setHidden(uri: string, hidden: boolean): SavedPost {
+	const { text } = readPostOrFail(uri);
+	const visible = text.replace(METADATA_PATTERN, (metadata) =>
+		metadata.replace(/^\s*hidden:.*\n/m, ""),
+	);
+	const next = hidden ? visible.replace(/^\}/m, `${HIDDEN_LINE}}`) : visible;
+	writeFileSync(postPath(uri), next);
 
 	return { uri, revision: readPostOrFail(uri).revision };
 }

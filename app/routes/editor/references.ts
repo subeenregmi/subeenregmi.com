@@ -2,8 +2,10 @@ import { globSync } from "node:fs";
 import { basename } from "node:path";
 import { blogs } from "@/blogs";
 import { readPapers, summaryOf } from "../../../citations.ts";
+import type { Route } from "./+types/references";
+import { postPath } from "./posts.server";
 
-export function loader() {
+export function loader({ params: { uri } }: Route.LoaderArgs) {
 	const posts = Object.entries(blogs).map(([uri, { metadata }]) => ({
 		url: `/blog/${uri}`,
 		title: metadata.title,
@@ -12,7 +14,8 @@ export function loader() {
 		(path) => `/images/${basename(path)}`,
 	);
 
-	const papers = readPapers().map((paper) => ({
+	const cited = uri ? readPapers(postPath(uri)) : [];
+	const papers = cited.map((paper) => ({
 		key: paper.key,
 		summary: summaryOf(paper),
 	}));

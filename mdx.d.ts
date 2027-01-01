@@ -3,6 +3,7 @@ declare module "*.mdx" {
 		title: string;
 		description: string;
 		date: Date;
+		hidden?: boolean;
 	};
 
 	export const metadata: BlogMetadata;

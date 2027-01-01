@@ -12,6 +12,7 @@ Write `app/components/blog/<name>/index.tsx` with one default export. `app/compo
 - The folder is camelCase and the tag is the same name with a capital first letter: `transformerModel` is `<TransformerModel />`.
 - Keep helpers, models and textures in the same folder. Import site code with `@/`.
 - To change a component that posts already use, edit it in place and check each post in `blogs/` that uses its tag.
+- The user can have the same file open in the post editor. Tell them when you change it, so that they close the code and open it again.
 
 ## 2. Write the component
 

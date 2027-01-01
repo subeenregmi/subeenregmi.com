@@ -4,6 +4,7 @@ import { blogs } from "@/blogs.ts";
 import BlogLayout from "@/components/blogLayout.tsx";
 import { markdownComponents, PROSE_CLASS } from "@/components/md.tsx";
 import Title from "@/components/title.tsx";
+import BackToEditor from "../editor/backToEditor.tsx";
 import type { Route } from "./+types/blog.tsx";
 
 const SOURCE_URL =
@@ -37,6 +38,7 @@ export default function Blog({ params }: Route.ComponentProps) {
 
 	return (
 		<BlogLayout source={source}>
+			{import.meta.env.DEV && <BackToEditor uri={params.uri} />}
 			<Title title={metadata.title} />
 			<hr className="my-6" />
 			<div className={PROSE_CLASS}>

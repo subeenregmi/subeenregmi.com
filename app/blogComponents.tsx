@@ -9,7 +9,7 @@ const componentModules = import.meta.glob<ComponentModule>(
 	"/app/components/blog/*/index.tsx",
 );
 
-export const blogComponents: MDXComponents = Object.fromEntries(
+const loadedComponents: MDXComponents = Object.fromEntries(
 	Object.entries(componentModules).map(([path, load]) => {
 		const folder = path.split("/").at(-2) ?? "";
 		const tag = folder.charAt(0).toUpperCase() + folder.slice(1);
@@ -24,3 +24,18 @@ export const blogComponents: MDXComponents = Object.fromEntries(
 		return [tag, BlogComponent];
 	}),
 );
+
+export const blogComponents: MDXComponents =
+	import.meta.hot?.data.blogComponents ?? loadedComponents;
+
+if (import.meta.hot) {
+	import.meta.hot.accept();
+	import.meta.hot.data.blogComponents = blogComponents;
+
+	for (const tag of Object.keys(blogComponents)) {
+		if (!(tag in loadedComponents)) delete blogComponents[tag];
+	}
+	for (const [tag, component] of Object.entries(loadedComponents)) {
+		blogComponents[tag] ??= component;
+	}
+}

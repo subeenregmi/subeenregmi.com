@@ -1,6 +1,7 @@
 @import "tailwindcss";
-@source not "../blogs/references.bib";
+@source not "../blogs/*.bib";
 @source not "../.claude";
+@source not "../tests";
 
 @font-face {
 	font-family: "Cursive";

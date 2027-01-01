@@ -1,8 +1,8 @@
-import { globSync } from "node:fs";
 import { basename } from "node:path";
 import type { Config } from "@react-router/dev/config";
+import { publishedPosts } from "./publishedPosts.ts";
 
-const blogPaths = globSync("blogs/*.mdx").map(
+const blogPaths = publishedPosts().map(
   (file) => `/blog/${basename(file, ".mdx")}`,
 );
 
@@ -11,4 +11,7 @@ export default {
   // Server-side render by default, to enable SPA mode set this to `false`
   ssr: true,
   prerender: ["/blogs", ...blogPaths],
+  routeDiscovery: {
+    mode: process.env.NODE_ENV === "development" ? "initial" : "lazy",
+  },
 } satisfies Config;
