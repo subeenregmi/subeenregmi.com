@@ -42,7 +42,7 @@ const hasOpenBracket = (code: string) =>
 
 export const mdxSyntax: MarkdownConfig = {
 	remove: ["IndentedCode"],
-	props: [foldNodeProp.add({ ModuleCode: () => null })],
+	props: [foldNodeProp.add({ ModuleCode: () => null, Paragraph: () => null })],
 	wrap: parseMixed(({ name, from, to }) => {
 		const overlay = [{ from, to }];
 		const isCode = name === "ModuleCode" || name === "Expression";
