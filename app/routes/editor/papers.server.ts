@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createProcessor } from "@mdx-js/mdx";
 import {
 	libraryOf,
 	type Paper,
 	parsePapers,
 	readPapers,
 } from "../../../citations.ts";
+import { mdxOptions } from "../../../mdxOptions.ts";
 import { doiOf, isPaper } from "./paperSource.ts";
 import { postPath, refusal } from "./posts.server.ts";
 import { slugOf } from "./slug.ts";
@@ -165,6 +167,22 @@ export async function savePaper(uri: string, text: string) {
 
 const revisionOf = (text: string) =>
 	createHash("sha256").update(text).digest("hex");
+
+const citationProcessor = createProcessor({
+	remarkPlugins: mdxOptions.remarkPlugins,
+});
+
+export async function citedKeysIn(uri: string) {
+	const path = postPath(uri);
+	const value = readFileSync(path, "utf8");
+
+	try {
+		const { data } = await citationProcessor.process({ path, value });
+		return data.citedKeys as string[];
+	} catch {
+		return null;
+	}
+}
 
 export function readLibrary(uri: string) {
 	const post = postPath(uri);

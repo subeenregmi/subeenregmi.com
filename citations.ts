@@ -167,6 +167,7 @@ export const remarkCitations = () => (tree: Root, file: VFile) => {
 		if (before && before.type === "text") before.value = before.value.trimEnd();
 	});
 
+	file.data.citedKeys = cited.map(({ key }) => key);
 	if (cited.length === 0) return;
 
 	tree.children = tree.children.filter(
