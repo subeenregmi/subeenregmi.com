@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+	appendFileSync,
 	cpSync,
+	globSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
@@ -36,13 +39,28 @@ second
 not copyable
 \`\`\`
 
+<TestChart size={3} />
+
+Second \\cite{doe} and both \\cite{roe, doe}.
+
+![A graph](/images/graph.png "The *caption*")
+
 [^1]: The footnote.
+`;
+
+const TEST_LIBRARY = `
+@article{roe, title={Roe Paper}, author={Roe, Richard}, year={2001}, journal={Tests}}
+
+@phdthesis{doe, title={Doe Paper}, author={Doe, Jane}, year={1999}, school={Bath}}
 `;
 
 const SITE_FILES = [
 	"app",
 	"blogs",
+	"citations.ts",
+	"figures.ts",
 	"highlighting.ts",
+	"mdxOptions.ts",
 	"package.json",
 	"react-router.config.ts",
 	"tsconfig.json",
@@ -57,6 +75,14 @@ const readTestPage = (path: string) =>
 const testLinkTags = (html: string) =>
 	[...html.matchAll(/<a [^>]*>/g)].map(([tag]) => tag);
 
+const addTestComponent = (folder: string, text: string) => {
+	mkdirSync(join(testSite, folder), { recursive: true });
+	writeFileSync(
+		join(testSite, folder, "index.tsx"),
+		`export default ({ size }) => <p>${text} {size}</p>;`,
+	);
+};
+
 before(() => {
 	testSite = mkdtempSync(join(tmpdir(), "blogs-test-"));
 
@@ -65,6 +91,8 @@ before(() => {
 	}
 	symlinkSync(resolve("node_modules"), join(testSite, "node_modules"));
 	writeFileSync(join(testSite, "blogs/test-post.mdx"), TEST_POST);
+	addTestComponent("app/components/blog/testChart", "published chart");
+	appendFileSync(join(testSite, "blogs/references.bib"), TEST_LIBRARY);
 
 	execFileSync("node_modules/.bin/react-router", ["build"], { cwd: testSite });
 });
@@ -161,4 +189,55 @@ test("a link to a file or another site opens a new tab", () => {
 
 	assert.match(file ?? "", /target="_blank"/);
 	assert.match(site ?? "", /target="_blank"/);
+});
+
+test("a post shows its component", () => {
+	const html = readTestPage("blog/test-post");
+
+	assert.match(html, /<p>published chart <!-- -->3<\/p>/);
+});
+
+test("citations are numbered by first use and listed under a line", () => {
+	const html = readTestPage("blog/test-post");
+	const marks = [...html.matchAll(/<cite>(.*?)<\/cite>/g)].map(([, mark]) =>
+		mark.replaceAll(/<[^>]*>/g, ""),
+	);
+	const [list = ""] =
+		html.match(/<hr [^>]*\/>\s*<ol [^>]*references".*?<\/ol>/s) ?? [];
+	const entries = [
+		...list.matchAll(/<li [^>]*id="(reference-\d)"[^>]*>(.*?)<\/li>/gs),
+	].map(([, id, entry]) => [id, entry.replaceAll(/<[^>]*>/g, "")]);
+
+	assert.deepEqual(marks, ["[1]", "[1][2]"]);
+	assert.match(html, /Second<cite>.* and both<cite>/);
+	assert.deepEqual(entries, [
+		["reference-1", "J. Doe, Doe Paper, PhD thesis, Bath, 1999."],
+		["reference-2", "R. Roe, Roe Paper, Tests, 2001."],
+	]);
+});
+
+test("an image with a title shows it as a caption", () => {
+	const html = readTestPage("blog/test-post");
+
+	assert.match(
+		html,
+		/<figure class="picture"><img alt="A graph"[^>]*src="\/images\/graph\.png"[^>]*\/><figcaption>The <em>caption<\/em><\/figcaption><\/figure>/,
+	);
+});
+
+test("the built site has no editor", async () => {
+	const { routes } = await import(join(testSite, "build/server/index.js"));
+	const scripts = globSync(join(testSite, "build/**/*.js"))
+		.map((path) => readFileSync(path, "utf8"))
+		.join("");
+
+	assert.deepEqual(Object.keys(routes).sort(), [
+		"index",
+		"root",
+		"routes/blog/blog",
+		"routes/blogs/blogs",
+		"routes/whoami/whoami",
+	]);
+	assert.equal(scripts.match(/new post|\/editor\//), null);
+	assert.match(scripts, /published chart/);
 });

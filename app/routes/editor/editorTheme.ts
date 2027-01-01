@@ -1,0 +1,164 @@
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { EditorView } from "@codemirror/view";
+import { tags } from "@lezer/highlight";
+import MarkerUrl from "@/assets/marker.svg";
+
+export const BAR_HEIGHT_PX = 48;
+export const LIST_ITEM_PADDING_PX = 2;
+
+const highlightStyle = HighlightStyle.define([
+	{ tag: tags.strong, fontWeight: "700" },
+	{ tag: tags.emphasis, fontStyle: "italic" },
+	{ tag: tags.strikethrough, textDecoration: "line-through" },
+	{
+		tag: [tags.processingInstruction, tags.comment, tags.labelName],
+		color: "var(--color-ink-muted)",
+	},
+	{
+		tag: tags.url,
+		color: "var(--color-ink-muted)",
+		textDecoration: "underline",
+		textUnderlineOffset: "2.5px",
+	},
+	{
+		tag: [tags.keyword, tags.tagName, tags.modifier],
+		color: "var(--color-sred)",
+	},
+	{ tag: [tags.string, tags.attributeValue], color: "var(--color-sgreen)" },
+	{
+		tag: [
+			tags.function(tags.variableName),
+			tags.propertyName,
+			tags.attributeName,
+		],
+		color: "var(--color-sblue)",
+	},
+	{
+		tag: [tags.number, tags.bool, tags.typeName, tags.className],
+		color: "var(--color-spurple)",
+	},
+]);
+
+const theme = EditorView.theme({
+	"&.cm-focused": { outline: "none" },
+	".cm-scroller": {
+		fontFamily: "inherit",
+		lineHeight: "inherit",
+		overflow: "visible",
+	},
+	".cm-content": {
+		minWidth: "0",
+		padding: "0 0 30vh",
+		caretColor: "var(--color-ink)",
+	},
+	".cm-lineWrapping": { whiteSpace: "pre-wrap" },
+	".cm-line": { padding: "0" },
+	".cm-placeholder": { color: "var(--color-ink-muted)" },
+	"@keyframes cm-show": { to: { visibility: "visible" } },
+	"&.cm-unmeasured .cm-content": {
+		visibility: "hidden",
+		animation: "cm-show 0s 1s forwards",
+	},
+	".cm-rendered": {
+		whiteSpace: "normal",
+		wordBreak: "normal",
+		overflowWrap: "normal",
+	},
+	".cm-samples": {
+		position: "absolute",
+		insetInline: "0",
+		top: "0",
+		visibility: "hidden",
+	},
+	".cm-specimens": { height: "0", overflow: "hidden" },
+	".cm-dropCursor": { borderLeftColor: "var(--color-ink)" },
+	".cm-link": {
+		color: "var(--color-ink-muted)",
+		textDecoration: "underline",
+		textUnderlineOffset: "2.5px",
+		transition: "color 150ms linear",
+	},
+	".cm-link-rendered, .cm-line cite > a, .cm-line sup > a": {
+		color: "var(--color-ink-muted)",
+		cursor: "pointer",
+		transition: "color 150ms linear",
+	},
+	".cm-link-rendered:hover, .cm-line cite > a:hover, .cm-line sup > a:hover": {
+		color: "var(--color-ink-soft)",
+	},
+	".cm-quote-first": { paddingTop: "0.5rem" },
+	".cm-quote-last": { paddingBottom: "0.5rem" },
+	".cm-list-item": { paddingBlock: `${LIST_ITEM_PADDING_PX}px` },
+	".cm-task-done": {
+		color: "var(--color-ink-muted)",
+		textDecoration: "line-through",
+	},
+	".cm-widgetBuffer": { verticalAlign: "top" },
+	".cm-quote": {
+		paddingInline: "1rem",
+		borderLeft: "2px solid",
+		backgroundColor: "var(--color-surface-1)",
+		fontStyle: "italic",
+	},
+	".cm-source": {
+		padding: "0 1rem",
+		backgroundColor: "var(--color-code)",
+		fontFamily: "var(--font-code)",
+		fontSize: "1rem",
+		fontWeight: "300",
+		lineHeight: "1.55",
+	},
+	".cm-list-bullet, .cm-list-number": {
+		display: "inline-block",
+		width: "1.6rem",
+		marginLeft: "-1.6rem",
+	},
+	".cm-list-checkbox": {
+		display: "inline-block",
+		width: "calc(1em + 0.5rem)",
+		marginLeft: "calc(-1em - 0.5rem)",
+	},
+	".cm-list-checkbox > input": { marginLeft: "0" },
+	".cm-list-bullet::before": { content: `url("${MarkerUrl}")` },
+	".cm-list-number": {
+		color: "var(--color-ink-muted)",
+		fontFamily: "var(--font-sister)",
+		fontSize: "0.95em",
+		fontWeight: "700",
+	},
+	"& .references > li, & [data-footnotes] li, & figcaption": {
+		cursor: "pointer",
+	},
+	".cm-hint": {
+		padding: "0.25rem 0.5rem",
+		fontSize: "0.875rem",
+		whiteSpace: "pre-line",
+	},
+	".cm-formula": { padding: "0.5rem 1rem" },
+	".cm-completionInfo img": { maxWidth: "12rem", maxHeight: "8rem" },
+	".cm-tooltip": {
+		border: "1px solid var(--color-line)",
+		borderRadius: "6px",
+		backgroundColor: "var(--color-surface-1)",
+		color: "var(--color-ink)",
+	},
+	".cm-tooltip.cm-tooltip-autocomplete > ul": {
+		fontFamily: "var(--font-code)",
+		fontSize: "0.875rem",
+	},
+	".cm-tooltip-autocomplete > ul > li[aria-selected]": {
+		backgroundColor: "var(--color-surface-3)",
+		color: "var(--color-ink)",
+	},
+});
+
+export const codeOnlyTheme = EditorView.theme({
+	".cm-content": {
+		fontFamily: "var(--font-code)",
+		fontSize: "1rem",
+		fontWeight: "300",
+		lineHeight: "1.55",
+	},
+});
+
+export const editorTheme = [theme, syntaxHighlighting(highlightStyle)];

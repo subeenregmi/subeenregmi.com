@@ -1,35 +1,44 @@
 import mdx from "@mdx-js/rollup";
 import { reactRouter } from "@react-router/dev/vite";
-import rehypeShiki from "@shikijs/rehype";
 import tailwindcss from "@tailwindcss/vite";
-import rehypeMathJax from "rehype-mathjax";
-import remarkDefinitionList from "remark-definition-list";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
-import { defineConfig } from "vite";
-import { codeTheme, consoleLanguage, copyable } from "./highlighting.ts";
+import { defineConfig, type Plugin } from "vite";
+import { mdxOptions } from "./mdxOptions.ts";
+
+const unstoredPages: Plugin = {
+	name: "unstored-pages",
+	apply: "serve",
+	configureServer({ middlewares }) {
+		middlewares.use((_, response, next) => {
+			response.setHeader("Cache-Control", "no-store");
+			next();
+		});
+	},
+};
+
+const unbrokenTyping: Plugin = {
+	name: "unbroken-typing",
+	apply: "serve",
+	hotUpdate({ file, modules }) {
+		if (!file.endsWith(".mdx")) return;
+
+		return modules.filter(({ importers }) => importers.size > 0);
+	},
+};
 
 export default defineConfig({
 	plugins: [
+		unstoredPages,
+		unbrokenTyping,
 		tailwindcss(),
-		mdx({
-			remarkPlugins: [remarkGfm, remarkMath, remarkDefinitionList],
-			rehypePlugins: [
-				rehypeMathJax,
-				[
-					rehypeShiki,
-					{
-						theme: codeTheme,
-						langs: [consoleLanguage],
-						lazy: true,
-						fallbackLanguage: "text",
-						transformers: [copyable],
-					},
-				],
-			],
-		}),
+		mdx(mdxOptions),
 		reactRouter(),
 	],
+	optimizeDeps: {
+		entries: [
+			"app/routes/editor/markdownEditor.tsx",
+			"app/components/blog/*/index.tsx",
+		],
+	},
 	preview: {
 		host: "127.0.0.1",
 	},

@@ -1,8 +1,30 @@
-import { index, type RouteConfig, route } from "@react-router/dev/routes";
+import {
+	index,
+	layout,
+	type RouteConfig,
+	route,
+} from "@react-router/dev/routes";
+
+const editorRoutes = import.meta.env.DEV
+	? [
+			layout("routes/editor/ownOrigin.ts", [
+				route("editor/:uri?", "routes/editor/editor.tsx"),
+				route("api/posts/:uri", "routes/editor/post.ts"),
+				route("api/mdx", "routes/editor/mdx.ts"),
+				route("references", "routes/editor/referencesPage.tsx"),
+				route("api/library", "routes/editor/library.ts"),
+				route("api/papers", "routes/editor/papers.ts"),
+				route("api/references", "routes/editor/references.ts"),
+				route("api/syntax", "routes/editor/syntax.ts"),
+				route("images", "routes/editor/images.ts"),
+			]),
+		]
+	: [];
 
 export default [
 	index("index.tsx"),
 	route("whoami", "routes/whoami/whoami.tsx"),
 	route("blogs", "routes/blogs/blogs.tsx"),
 	route("blog/:uri", "routes/blog/blog.tsx"),
+	...editorRoutes,
 ] satisfies RouteConfig;

@@ -1,0 +1,165 @@
+import { StreamLanguage } from "@codemirror/language";
+import { stexMath } from "@codemirror/legacy-modes/mode/stex";
+import { parseMixed } from "@lezer/common";
+import type { MarkdownConfig } from "@lezer/markdown";
+
+export const FORMULAS = ["BlockMath", "InlineMath"];
+
+const latex = StreamLanguage.define(stexMath);
+
+const MATH_FENCE_PATTERN = /^\s*\$\$+[^$]*$/;
+const MATH_FENCE_END_PATTERN = /^\s*\$\$+\s*$/;
+const CITATION_PATTERN = /^\\cite\{[^}\n]*\}/;
+const FOOTNOTE_PATTERN = /^\[\^[^\]\s]+\]/;
+const FOOTNOTE_DEFINITION_PATTERN = /^\[\^[^\]\s]+\]:/;
+const INDENTED_PATTERN = /^(?: {4}|\t)/;
+const INLINE_MATH_PATTERN = /^(\$+)[^$]+\1(?!\$)/;
+
+export const mdxSyntax: MarkdownConfig = {
+	remove: ["IndentedCode"],
+	wrap: parseMixed(({ name, from, to }) =>
+		FORMULAS.includes(name)
+			? { parser: latex.parser, overlay: [{ from, to }] }
+			: null,
+	),
+	defineNodes: [
+		{ name: "BlockMath", block: true },
+		{ name: "FootnoteDefinition", block: true },
+		"InlineMath",
+		"Citation",
+		"FootnoteReference",
+	],
+	parseBlock: [
+		{
+			name: "FootnoteDefinition",
+			before: "LinkReference",
+			parse(context, line) {
+				if (!FOOTNOTE_DEFINITION_PATTERN.test(line.text)) return false;
+
+				const start = context.lineStart;
+				const lines = [line.text];
+
+				while (context.nextLine()) {
+					const isBlank = line.text.trim() === "";
+					const isNext = FOOTNOTE_DEFINITION_PATTERN.test(line.text);
+					const continues = INDENTED_PATTERN.test(context.peekLine());
+					if (isNext || (isBlank && !continues)) break;
+
+					lines.push(line.text);
+				}
+
+				const text = lines.join("\n");
+				const content = context.parser.parseInline(text, start);
+				context.addElement(
+					context.elt(
+						"FootnoteDefinition",
+						start,
+						start + text.length,
+						content,
+					),
+				);
+				return true;
+			},
+			endLeaf: (_, line) => FOOTNOTE_DEFINITION_PATTERN.test(line.text),
+		},
+		{
+			name: "BlockMath",
+			before: "FencedCode",
+			parse(context, line) {
+				if (!MATH_FENCE_PATTERN.test(line.text.slice(line.pos))) return false;
+
+				const start = context.lineStart + line.pos;
+				let end = context.lineStart + line.text.length;
+
+				while (context.nextLine()) {
+					end = context.lineStart + line.text.length;
+
+					if (MATH_FENCE_END_PATTERN.test(line.text)) {
+						context.nextLine();
+						break;
+					}
+				}
+
+				context.addElement(context.elt("BlockMath", start, end));
+				return true;
+			},
+			endLeaf: (_, line) => MATH_FENCE_PATTERN.test(line.text.slice(line.pos)),
+		},
+	],
+	parseInline: [
+		{
+			name: "FootnoteReference",
+			before: "Link",
+			parse(context, _, start) {
+				const text = context.slice(start, context.end);
+				const length = text.match(FOOTNOTE_PATTERN)?.[0].length;
+				if (!length) return -1;
+
+				return context.addElement(
+					context.elt("FootnoteReference", start, start + length),
+				);
+			},
+		},
+		{
+			name: "Citation",
+			before: "Escape",
+			parse(context, _, start) {
+				const text = context.slice(start, context.end);
+				const length = text.match(CITATION_PATTERN)?.[0].length;
+				if (!length) return -1;
+
+				return context.addElement(
+					context.elt("Citation", start, start + length),
+				);
+			},
+		},
+		{
+			name: "InlineMath",
+			after: "InlineCode",
+			parse(context, _, start) {
+				const text = context.slice(start, context.end);
+				const length = text.match(INLINE_MATH_PATTERN)?.[0].length;
+				if (!length) return -1;
+
+				return context.addElement(
+					context.elt("InlineMath", start, start + length),
+				);
+			},
+		},
+	],
+};
+
+const BRACES = Array.from({ length: 4 }).reduce<string>(
+	(inner) => `\\{(?:[^{}]|${inner})*\\}`,
+	"(?!)",
+);
+const TAG_PATTERN = new RegExp(
+	`<(/?)[A-Za-z][\\w.-]*(?:"[^"]*"|'[^']*'|${BRACES}|[^<>"'{}])*>`,
+	"y",
+);
+
+export function componentEnd(text: string, start: number) {
+	let openTags = 0;
+
+	for (let at = start; at !== -1; at = text.indexOf("<", at)) {
+		TAG_PATTERN.lastIndex = at;
+		const tag = TAG_PATTERN.exec(text);
+
+		if (!tag) {
+			at++;
+			continue;
+		}
+
+		at += tag[0].length;
+
+		const isClosing = tag[1] === "/";
+		const isSelfClosing = tag[0].endsWith("/>");
+		if (isClosing) openTags--;
+		else if (!isSelfClosing) openTags++;
+
+		if (openTags === 0)
+			return /^[ \t]*(?:\n|$)/.test(text.slice(at)) ? at : null;
+	}
+
+	return null;
+}

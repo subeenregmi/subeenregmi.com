@@ -1,8 +1,13 @@
 import type { MDXComponents } from "mdx/types";
 import Marker from "@/assets/marker.svg";
+import { cn } from "@/utils";
 import ChapterHeading from "./chapterHeading";
 import CodeBlock from "./codeBlock";
+import JumpLink from "./jumpLink";
 import { StyledLink } from "./links";
+
+export const PROSE_CLASS =
+	"font-prose text-[1.0625rem]/[1.55] md:text-[1.3125rem]/[1.55] font-normal";
 
 export const markdownComponents: MDXComponents = {
 	h1: (props) => <ChapterHeading heading="h1" props={props} />,
@@ -18,27 +23,40 @@ export const markdownComponents: MDXComponents = {
 		/>
 	),
 	strong: (props) => <strong className="font-bold" {...props} />,
-	ul: (props) => (
+	ul: ({ className, ...props }) => (
 		<ul
-			className="list-outside ml-6"
+			className={cn("list-outside ml-6", className)}
 			style={{
 				listStyleImage: `url("${Marker}")`,
 			}}
 			{...props}
 		/>
 	),
-	li: (props) => <li className="pl-2 my-1" {...props} />,
-	a: ({ href, ...props }) => (
-		<StyledLink {...props} url={href} external={!href.startsWith("#")} />
+	li: ({ className, ...props }) => (
+		<li className={cn("pl-2 my-1", className)} {...props} />
 	),
+	a: ({ href, ...props }) =>
+		href.startsWith("#") ? (
+			<JumpLink {...props} url={href} />
+		) : (
+			<StyledLink {...props} url={href} external />
+		),
 	img: ({ alt, ...props }) => (
 		<img alt={alt} className="mx-auto my-[2em] max-h-75" {...props} />
 	),
 	pre: (props) => <CodeBlock {...props} />,
+	table: (props) => (
+		<div className="mt-[0.5em] mb-[1.8em] overflow-x-auto rounded-[10px] border border-line bg-code">
+			<table {...props} />
+		</div>
+	),
 	kbd: (props) => <kbd {...props} />,
-	ol: (props) => (
+	ol: ({ className, ...props }) => (
 		<ol
-			className="list-decimal ml-6 marker:font-bold marker:text-ink-muted marker:font-sister marker:text-[0.95em]"
+			className={cn(
+				"list-decimal ml-6 marker:font-bold marker:text-ink-muted marker:font-sister marker:text-[0.95em]",
+				className,
+			)}
 			{...props}
 		/>
 	),
