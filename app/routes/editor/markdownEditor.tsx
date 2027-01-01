@@ -1,0 +1,233 @@
+import {
+	acceptCompletion,
+	closeBrackets,
+	closeBracketsKeymap,
+	completionKeymap,
+} from "@codemirror/autocomplete";
+import {
+	defaultKeymap,
+	history,
+	historyKeymap,
+	indentWithTab,
+	insertNewlineKeepIndent,
+} from "@codemirror/commands";
+import {
+	deleteMarkupBackward,
+	insertNewlineContinueMarkupCommand,
+	markdown,
+} from "@codemirror/lang-markdown";
+import { indentUnit } from "@codemirror/language";
+import { languages } from "@codemirror/language-data";
+import { Compartment } from "@codemirror/state";
+import { dropCursor, EditorView, keymap, placeholder } from "@codemirror/view";
+import { GFM } from "@lezer/markdown";
+import {
+	useCallback,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
+import { createPortal } from "react-dom";
+import { paperHint, pastePaper } from "./citing";
+import { endMarkup, insertLink, toggleStars, toggleTask } from "./commands";
+import { completions } from "./completions";
+import { BAR_HEIGHT_PX, codeOnlyTheme, editorTheme } from "./editorTheme";
+import { fetchJsonOrFail } from "./fetchJson";
+import { fetchSyntax } from "./hints";
+import { followAnchors, followLinks, linkHint } from "./links";
+import { editingState, formulaTooltip, livePreview } from "./livePreview";
+import { mdxSyntax } from "./markdownSyntax";
+import MdxBlock from "./mdxBlock";
+import { problems } from "./problems";
+import { RenderedBlocks } from "./renderedBlocks";
+
+const viewMode = new Compartment();
+
+const continueMarkup = insertNewlineContinueMarkupCommand({
+	nonTightLists: false,
+});
+
+async function uploadImage(file: File) {
+	const form = new FormData();
+	form.set("image", file);
+	const { url } = await fetchJsonOrFail("/images", {
+		method: "POST",
+		body: form,
+	});
+
+	const alt = file.name.replace(/\.\w+$/, "").replaceAll(/[[\]]/g, "");
+	return `![${alt}](${url} "")`;
+}
+
+async function insertImages(files: File[], view: EditorView, position: number) {
+	const images = await Promise.all(files.map(uploadImage));
+	const insert = images.join("\n\n");
+
+	view.dispatch({
+		changes: { from: position, insert },
+		selection: { anchor: position + insert.length - '")'.length },
+	});
+}
+
+const imageFiles = (transfer: DataTransfer | null) =>
+	[...(transfer?.files ?? [])].filter(({ type }) => type.startsWith("image/"));
+
+interface MarkdownEditorProps {
+	initialText: string;
+	isCodeOnly: boolean;
+	onChange: (text: string) => void;
+	onProblem: (message: string) => void;
+	onOpenReference: (key: string) => void;
+}
+
+export default function MarkdownEditor({
+	initialText,
+	isCodeOnly,
+	onChange,
+	onProblem,
+	onOpenReference,
+}: MarkdownEditorProps) {
+	const container = useRef<HTMLDivElement>(null);
+	const editor = useRef<EditorView>(null);
+	const [renderedBlocks] = useState(() => new RenderedBlocks());
+
+	const blocks = useSyncExternalStore(
+		renderedBlocks.subscribe,
+		renderedBlocks.getAll,
+		renderedBlocks.getAll,
+	);
+	const measure = useCallback(() => editor.current?.requestMeasure(), []);
+
+	const addImages = useEffectEvent(
+		(transfer: DataTransfer | null, view: EditorView, position: number) => {
+			const files = imageFiles(transfer);
+			if (files.length === 0) return false;
+
+			insertImages(files, view, position).catch(({ message }) =>
+				onProblem(message),
+			);
+			return true;
+		},
+	);
+	const reportChange = useEffectEvent(onChange);
+	const reportProblem = useEffectEvent(onProblem);
+	const openReference = useEffectEvent(onOpenReference);
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the editor owns its text after the first render
+	useEffect(() => {
+		const view = new EditorView({
+			parent: container.current ?? undefined,
+			doc: initialText,
+			extensions: [
+				editingState,
+				viewMode.of([]),
+				editorTheme,
+				markdown({
+					codeLanguages: languages,
+					completeHTMLTags: false,
+					addKeymap: false,
+					extensions: [GFM, mdxSyntax],
+				}),
+				indentUnit.of("    "),
+				history(),
+				closeBrackets(),
+				completions(reportProblem),
+				paperHint,
+				problems,
+				followLinks,
+				followAnchors,
+				dropCursor(),
+				placeholder(
+					"Write here. Type < for a component, [[ for a link, \\cite{ for a paper.",
+				),
+				keymap.of([
+					{ key: "Mod-b", run: toggleStars(2) },
+					{ key: "Mod-i", run: toggleStars(1) },
+					{ key: "Mod-k", run: insertLink },
+					{ key: "Mod-l", run: toggleTask },
+					...closeBracketsKeymap,
+					...completionKeymap,
+					...historyKeymap,
+					{ key: "Enter", run: endMarkup },
+					{ key: "Enter", run: continueMarkup },
+					{ key: "Enter", run: insertNewlineKeepIndent },
+					{ key: "Backspace", run: deleteMarkupBackward },
+					...defaultKeymap,
+					{ key: "Tab", run: acceptCompletion },
+					indentWithTab,
+				]),
+				EditorView.lineWrapping,
+				EditorView.contentAttributes.of({
+					"aria-label": "post",
+					spellcheck: "true",
+				}),
+				EditorView.updateListener.of(({ docChanged, state }) => {
+					if (docChanged) reportChange(state.doc.toString());
+				}),
+				EditorView.domEventHandlers({
+					paste: ({ clipboardData }, view) =>
+						addImages(clipboardData, view, view.state.selection.main.head) ||
+						pastePaper(
+							view,
+							clipboardData?.getData("text/plain") ?? "",
+							reportProblem,
+						),
+					drop: (event, view) =>
+						addImages(
+							event.dataTransfer,
+							view,
+							view.posAtCoords(event) ?? view.state.doc.length,
+						),
+				}),
+			],
+		});
+		editor.current = view;
+		fetchSyntax().catch(() => {});
+
+		return () => view.destroy();
+	}, []);
+
+	useEffect(() => {
+		const view = editor.current;
+		if (!view) return;
+
+		const mode = isCodeOnly
+			? [codeOnlyTheme, linkHint, formulaTooltip(renderedBlocks)]
+			: livePreview(renderedBlocks, openReference);
+		const showMode = viewMode.reconfigure(mode);
+
+		const { left, top } = view.contentDOM.getBoundingClientRect();
+		const isScrolled = top < 0;
+		if (!isScrolled) {
+			view.dispatch({ effects: showMode });
+			return;
+		}
+
+		const barEnd = { x: left, y: BAR_HEIGHT_PX };
+		const keepPlace = EditorView.scrollIntoView(
+			view.posAtCoords(barEnd, false),
+			{ y: "start", yMargin: BAR_HEIGHT_PX },
+		);
+		view.dispatch({ effects: [showMode, keepPlace] });
+	}, [isCodeOnly, renderedBlocks]);
+
+	return (
+		<>
+			<div ref={container} />
+			{blocks.map(({ id, element, source, isInline, edit }) =>
+				createPortal(
+					<MdxBlock
+						source={source}
+						isInline={isInline}
+						edit={edit}
+						onResize={measure}
+					/>,
+					element,
+					id,
+				),
+			)}
+		</>
+	);
+}

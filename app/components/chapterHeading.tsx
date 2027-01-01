@@ -5,12 +5,17 @@ import {
 	type ReactNode,
 	useState,
 } from "react";
-import { cn } from "@/utils";
+import { cn, sectionIdOf } from "@/utils";
 import Icon from "./icon";
 
 const chapterIndexRe = /^([\d.]+)\s+/;
 const COPIED_MS = 2000;
-const punctuationRe = /[,.?!-\s]/g;
+
+export const HEADING_SIZES = {
+	h1: "text-3xl/8.5 md:text-[2.7rem]/12",
+	h2: "text-[1.5625rem]/7.5 md:text-4xl",
+	h3: "text-[1.3rem]/6.5 md:text-3xl",
+};
 
 function plainText(content: ReactNode): string {
 	return Children.toArray(content)
@@ -41,26 +46,19 @@ export default function ChapterHeading({
 		? [leadingText.replace(chapterIndexRe, ""), ...otherChildren]
 		: props.children;
 
-	const sectionId = plainText(chapterTitle)
-		.toLowerCase()
-		.replaceAll(punctuationRe, "");
+	const sectionId = sectionIdOf(plainText(chapterTitle));
 
 	return (
 		<section
 			id={sectionId !== "" ? sectionId : undefined}
 			className={cn(
 				Heading === "h3" ? "mt-[1.5em] mb-[0.4em]" : "mt-[1.8em] mb-[0.5em]",
-				"scroll-mt-6 first:mt-0 [section+&]:mt-[0.8em]",
+				"jump-target scroll-mt-6 first:mt-0 [section+&]:mt-[0.8em]",
 			)}
 		>
 			<Heading
 				id={props.id}
-				className={cn(
-					Heading === "h1" && "text-3xl/8.5 md:text-[2.7rem]/12",
-					Heading === "h2" && "text-[1.5625rem]/7.5 md:text-4xl",
-					Heading === "h3" && "text-[1.3rem]/6.5 md:text-3xl",
-					"font-heading font-bold",
-				)}
+				className={cn(HEADING_SIZES[heading], "font-heading font-bold")}
 			>
 				<button
 					type="button"

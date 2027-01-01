@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "../blogs/references.bib";
 
 @font-face {
 	font-family: "Cursive";
@@ -174,6 +175,88 @@ section[data-footnotes] {
 	margin-top: 2.4em;
 }
 
+cite {
+	position: relative;
+	top: -0.5em;
+	font-size: 0.7em;
+	font-style: normal;
+	line-height: 0;
+	white-space: nowrap;
+}
+
+cite > a {
+	text-decoration: none;
+}
+
+.picture {
+	margin-block: 2em;
+}
+
+.picture > img {
+	margin-block: 0;
+}
+
+.picture > figcaption {
+	margin-top: 0.75em;
+	color: var(--color-ink-muted);
+	font-size: 0.875em;
+	line-height: 1.5;
+	text-align: center;
+	text-wrap: balance;
+}
+
+.references {
+	margin-left: 0;
+	font-size: 0.875em;
+	line-height: 1.5;
+	list-style: none;
+	counter-reset: reference;
+}
+
+.references > li {
+	padding-left: 2.75em;
+	counter-increment: reference;
+}
+
+.references > li,
+[data-footnotes] li,
+sup > a {
+	scroll-margin-top: 40vh;
+}
+
+.jump-target,
+.references > li,
+[data-footnotes] li,
+sup > a {
+	position: relative;
+	isolation: isolate;
+}
+
+.jump-target::after,
+.references > li::after,
+[data-footnotes] li::after,
+sup > a::after {
+	position: absolute;
+	inset: -0.3em -0.6em;
+	z-index: -1;
+	background-color: var(--color-surface-3);
+	border-radius: 6px;
+	opacity: 0;
+	pointer-events: none;
+	content: "";
+}
+
+[data-footnotes] li::after {
+	left: -1.9em;
+}
+
+.references > li::before {
+	position: absolute;
+	left: 0;
+	color: var(--color-ink-muted);
+	content: "[" counter(reference) "]";
+}
+
 sup > a {
 	text-decoration: none;
 }
@@ -203,14 +286,25 @@ code {
 }
 
 li:has(> input) {
-	list-style-image: none;
-	margin-left: 8px;
+	list-style: none;
+}
+
+li:has(> input:checked) {
+	color: var(--color-ink-muted);
+	text-decoration: line-through;
+}
+
+li:has(> input:checked) > :is(ul, ol) {
+	display: inline-block;
+	width: calc(100% - 1.5rem);
+	color: var(--color-ink);
 }
 
 li > input {
 	appearance: none;
 	width: 0.8em;
 	height: 0.8em;
+	margin-left: calc(-1em - 0.5rem);
 	padding: 1px;
 	border: 1.5px solid var(--color-ink-muted);
 	border-radius: 3px;
@@ -319,45 +413,27 @@ mjx-container.MathJax[jax="SVG"]:not([display="true"]) {
 }
 
 table {
-	border-spacing: 0;
-	border-collapse: separate;
-	display: block;
-	margin-top: 0;
-	margin-bottom: 16px;
-	width: fit-content;
-	max-width: 100%;
-	overflow: auto;
-	background-color: var(--color-page);
-	border: 1px solid var(--color-ink);
-}
-
-tr:nth-child(2n) {
-	background-color: var(--color-surface-1);
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.875em;
+	line-height: 1.5;
 }
 
 td,
 th {
-	padding: 0.5em 0.8em;
-	border-right: 1px solid var(--color-surface-3);
-	border-bottom: 1px solid var(--color-surface-3);
+	padding: 0.625rem 1rem;
+	text-align: left;
+	vertical-align: top;
 }
 
-td:last-child,
-th:last-child {
-	border-right: 0;
-}
-
-tr:last-child > td {
-	border-bottom: 0;
+td {
+	border-top: 1px solid var(--color-surface-2);
 }
 
 th {
-	background-color: var(--color-surface-2);
+	color: var(--color-ink-muted);
 	font-weight: 600;
-}
-
-table img {
-	background-color: transparent;
+	vertical-align: bottom;
 }
 
 details > summary {

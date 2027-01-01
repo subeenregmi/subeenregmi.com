@@ -47,7 +47,7 @@ export function StyledLink({
 				className,
 			)}
 			to={url}
-			viewTransition={!external}
+			viewTransition={!external && !url.startsWith("#")}
 			target={external ? "_blank" : "_self"}
 		>
 			{children}
