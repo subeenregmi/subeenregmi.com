@@ -369,15 +369,20 @@ test("the reference file refuses an edit that loses or breaks an entry", async (
 	assert.equal(readTestFile("blogs/references.bib"), bibtex);
 });
 
-test("the reference page leads back to the post it was opened from", async () => {
+test("the reference page and the post page lead back to the editor", async () => {
 	await saveTestPost("test-back", { body: "text" });
 
 	const editor = await fetch(`${testUrl}/editor/test-back`);
 	const [, url] =
 		(await editor.text()).match(/href="(\/references[^"]*)"/) ?? [];
 	const references = await fetch(`${testUrl}${url}`);
+	const post = await fetch(`${testUrl}/blog/test-suggested`);
 
 	assert.match(await references.text(), /href="\/editor\/test-back"/);
+	assert.match(
+		await post.text(),
+		/href="\/editor\/test-suggested"[^>]*>← back to editor</,
+	);
 });
 
 test("the editor suggests a component's props, its classes and its imports", async () => {
