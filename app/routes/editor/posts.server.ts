@@ -13,6 +13,7 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { libraryOf } from "../../../citations.ts";
 import { mdxOptions } from "../../../mdxOptions.ts";
 import { METADATA_PATTERN } from "../../../publishedPosts.ts";
+import { HIDDEN_LINE, postFile } from "./postFile.ts";
 import { unwrapProse, wrapProse } from "./prose.server.ts";
 import { slugOf } from "./slug.ts";
 
@@ -45,7 +46,6 @@ const IMAGE_EXTENSIONS = [
 	".webp",
 ];
 const URI_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const HIDDEN_LINE = "    hidden: true,\n";
 
 const mdxProcessor = createProcessor(mdxOptions);
 
@@ -58,7 +58,7 @@ export function postPath(uri: string) {
 	throw refusal("the URL can hold only a-z, 0-9 and single hyphens", 400);
 }
 
-function readPostOrFail(uri: string) {
+export function readPostOrFail(uri: string) {
 	const path = postPath(uri);
 	if (!existsSync(path)) throw refusal("there is no post with this URL", 404);
 
@@ -93,30 +93,50 @@ export const newPost = (): OpenPost => ({
 	saved: null,
 });
 
-export async function openPost(uri: string): Promise<OpenPost> {
-	const { text, revision } = readPostOrFail(uri);
-	const [header = ""] = text.match(METADATA_PATTERN) ?? [];
-	const { metadata } = await evaluate(header, jsxRuntime);
-	const { title, description, date, hidden = false } = metadata as BlogMetadata;
+async function readMetadataOrFail(text: string) {
+	const [header] = text.match(METADATA_PATTERN) ?? [];
+	if (!header || !text.startsWith(header)) {
+		throw refusal("the file must start with its metadata");
+	}
 
-	const source = text.replace(header, "").trimEnd();
-	const body = unwrapProse(source, await parseMdxOrFail(source, postPath(uri)));
+	try {
+		const { metadata } = await evaluate(header, jsxRuntime);
+		const { title, description, date, hidden } = metadata as BlogMetadata;
+		const isComplete =
+			typeof title === "string" && typeof description === "string";
+		if (!isComplete) throw new Error("a title or a description is missing");
 
-	return {
-		post: { uri, title, description, date: dayOf(date), hidden, body },
-		saved: { uri, revision },
-	};
+		return { header, title, description, date: dayOf(date), hidden };
+	} catch (error) {
+		throw refusal(`the metadata has a mistake: ${(error as Error).message}`);
+	}
 }
 
-const quoted = (text: string) => `'${text.replaceAll(/[\\']/g, "\\$&")}'`;
+export async function parseFile(uri: string, text: string): Promise<Post> {
+	const metadata = await readMetadataOrFail(text);
+	const { header, title, description, date, hidden = false } = metadata;
 
-export async function savePost(
-	{ uri, title, description, date, hidden, body }: Post,
+	const source = text.slice(header.length).trimEnd();
+	const body = await parseMdxOrFail(source, uri && postPath(uri))
+		.then((tree) => unwrapProse(source, tree))
+		.catch(() => source);
+
+	return { uri, title, description, date, hidden, body };
+}
+
+export async function openPost(uri: string): Promise<OpenPost> {
+	const { text, revision } = readPostOrFail(uri);
+
+	return { post: await parseFile(uri, text), saved: { uri, revision } };
+}
+
+function writePost(
+	uri: string,
+	text: string,
 	saved: SavedPost | null,
-): Promise<SavedPost> {
+): SavedPost {
 	const path = postPath(uri);
 	const savedPath = postPath(saved?.uri ?? uri);
-	const tree = await parseMdxOrFail(body, savedPath);
 
 	const isMoved = saved?.uri !== uri;
 	const hasOtherLibrary = saved !== null && existsSync(libraryOf(path));
@@ -129,17 +149,6 @@ export async function savePost(
 		throw refusal("the post changed on disk, reload the page to see it");
 	}
 
-	const day = new Date(date);
-	const dayParts = [day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()];
-	const text = `export const metadata = {
-    title: ${quoted(title)},
-    description: ${quoted(description)},
-    date: new Date(Date.UTC(${dayParts.join(", ")})),
-${hidden ? HIDDEN_LINE : ""}}
-
-${wrapProse(body, tree).trim()}
-`;
-
 	const library = libraryOf(savedPath);
 	if (isMoved && existsSync(library)) renameSync(library, libraryOf(path));
 
@@ -147,6 +156,26 @@ ${wrapProse(body, tree).trim()}
 	if (saved && isMoved) rmSync(savedPath);
 
 	return { uri, revision: readPostOrFail(uri).revision };
+}
+
+export async function savePost(post: Post, saved: SavedPost | null) {
+	const savedPath = postPath(saved?.uri ?? post.uri);
+	const tree = await parseMdxOrFail(post.body, savedPath);
+	const text = postFile(post, wrapProse(post.body, tree));
+
+	return writePost(post.uri, text, saved);
+}
+
+export async function saveFile(
+	uri: string,
+	text: string,
+	saved: SavedPost | null,
+) {
+	await readMetadataOrFail(text);
+	const savedPath = postPath(saved?.uri ?? uri);
+	await parseMdxOrFail(text, savedPath);
+
+	return writePost(uri, text, saved);
 }
 
 export function setHidden(uri: string, hidden: boolean): SavedPost {

@@ -12,6 +12,7 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { blogComponents } from "@/blogComponents";
 import Icon from "@/components/icon";
 import { markdownComponents } from "@/components/md";
+import { cn } from "@/utils";
 import { fetchCompiledMdx } from "./compiledMdx";
 import ComponentEditor from "./componentEditor";
 import type { RenderedBlock } from "./renderedBlocks";
@@ -19,7 +20,7 @@ import { shownElements } from "./spacing";
 
 const COMPONENT_PATTERN = /^<([A-Z]\w*)/;
 const TOOL_CLASS =
-	"inline-flex items-center justify-center size-9 rounded-md bg-surface-1 text-sm text-ink-muted hover:text-ink cursor-pointer";
+	"inline-flex items-center justify-center rounded-md bg-surface-1 text-sm text-ink-muted hover:text-ink cursor-pointer";
 const CONTROLS = "a, button, input, select, summary, textarea";
 
 const inlineComponents = {
@@ -190,10 +191,12 @@ function MdxBlock({
 
 	const [, tag] = source.match(COMPONENT_PATTERN) ?? [];
 	const isComponent = tag !== undefined;
+	const inlineClass = isComponent ? "group relative" : "cursor-text";
+	const toolClass = cn(TOOL_CLASS, isInline ? "size-7" : "size-9");
 
 	return (
 		<Wrapper
-			className={isInline ? "cursor-text" : "group relative flow-root"}
+			className={isInline ? inlineClass : "group relative flow-root"}
 			onMouseDown={(event) => {
 				const { target } = event;
 				const isControl = target instanceof Element && target.closest(CONTROLS);
@@ -210,13 +213,18 @@ function MdxBlock({
 				<RenderedMdx source={source} isInline={isInline} />
 			</Wrapper>
 			{isComponent && (
-				<div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+				<span
+					className={cn(
+						"absolute z-10 flex gap-1 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100",
+						isInline ? "bottom-full left-0" : "top-1 right-1",
+					)}
+				>
 					{tag in blogComponents && (
 						<button
 							type="button"
 							aria-label={isCodeOpen ? "close the code" : "open the code"}
 							title={isCodeOpen ? "close the code" : "open the code"}
-							className={TOOL_CLASS}
+							className={toolClass}
 							onClick={() => onCode(isCodeOpen ? null : tag)}
 						>
 							<Icon variant="code" />
@@ -226,7 +234,7 @@ function MdxBlock({
 						type="button"
 						aria-label="edit this component"
 						title="edit the tag"
-						className={TOOL_CLASS}
+						className={toolClass}
 						onMouseDown={(event) => {
 							event.preventDefault();
 							edit(event.currentTarget);
@@ -234,7 +242,7 @@ function MdxBlock({
 					>
 						<Icon variant="pen" />
 					</button>
-				</div>
+				</span>
 			)}
 			{!isInline && (
 				<div ref={code}>

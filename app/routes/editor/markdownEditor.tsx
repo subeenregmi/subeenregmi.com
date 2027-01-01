@@ -18,8 +18,13 @@ import {
 } from "@codemirror/lang-markdown";
 import { indentUnit } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
-import { Compartment } from "@codemirror/state";
-import { dropCursor, EditorView, keymap, placeholder } from "@codemirror/view";
+import {
+	dropCursor,
+	EditorView,
+	keymap,
+	lineNumbers,
+	placeholder,
+} from "@codemirror/view";
 import { GFM } from "@lezer/markdown";
 import {
 	useCallback,
@@ -33,19 +38,24 @@ import { createPortal } from "react-dom";
 import { paperHint, pastePaper } from "./citing";
 import { endMarkup, insertLink, toggleStars, toggleTask } from "./commands";
 import { completions } from "./completions";
-import { BAR_HEIGHT_PX, codeOnlyTheme, editorTheme } from "./editorTheme";
+import ComponentEditor from "./componentEditor";
+import {
+	BAR_HEIGHT_PX,
+	codeFileTheme,
+	codeOnlyTheme,
+	editorTheme,
+} from "./editorTheme";
 import { fetchJsonOrFail } from "./fetchJson";
 import { fetchSyntax } from "./hints";
-import { componentRanges } from "./jsx";
+import { jsxOf } from "./jsx";
 import { noTagHelp, startTagHelp } from "./languageClient";
 import { followAnchors, followLinks, linkHint } from "./links";
 import { editingState, formulaTooltip, livePreview } from "./livePreview";
 import { mdxSyntax } from "./markdownSyntax";
 import MdxBlock from "./mdxBlock";
+import { type Place, positionAfter } from "./place";
 import { problems } from "./problems";
 import { RenderedBlocks } from "./renderedBlocks";
-
-const viewMode = new Compartment();
 
 const continueMarkup = insertNewlineContinueMarkupCommand({
 	nonTightLists: false,
@@ -84,6 +94,7 @@ interface OpenCode {
 interface MarkdownEditorProps {
 	initialText: string;
 	isCodeOnly: boolean;
+	place: Place;
 	onChange: (text: string) => void;
 	onProblem: (message: string) => void;
 	onOpenReference: (key: string) => void;
@@ -92,6 +103,7 @@ interface MarkdownEditorProps {
 export default function MarkdownEditor({
 	initialText,
 	isCodeOnly,
+	place,
 	onChange,
 	onProblem,
 	onOpenReference,
@@ -125,12 +137,19 @@ export default function MarkdownEditor({
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the editor owns its text after the first render
 	useEffect(() => {
+		const codeMode = [
+			lineNumbers(),
+			codeFileTheme,
+			codeOnlyTheme,
+			linkHint,
+			formulaTooltip(renderedBlocks),
+		];
 		const view = new EditorView({
 			parent: container.current ?? undefined,
 			doc: initialText,
 			extensions: [
 				editingState,
-				viewMode.of([]),
+				isCodeOnly ? codeMode : livePreview(renderedBlocks, openReference),
 				editorTheme,
 				markdown({
 					codeLanguages: languages,
@@ -170,7 +189,7 @@ export default function MarkdownEditor({
 				EditorView.lineWrapping,
 				EditorView.contentAttributes.of({
 					"aria-label": "post",
-					spellcheck: "true",
+					spellcheck: String(!isCodeOnly),
 				}),
 				EditorView.updateListener.of(({ docChanged, state }) => {
 					if (docChanged) reportChange(state.doc.toString());
@@ -194,34 +213,21 @@ export default function MarkdownEditor({
 		});
 		editor.current = view;
 		fetchSyntax().catch(() => {});
-		if (componentRanges(view.state).length > 0) startTagHelp(view);
+		if (jsxOf(view.state) !== null) startTagHelp(view);
+
+		if (place.cursor !== null) {
+			const anchor = positionAfter(initialText, place.cursor);
+			view.dispatch({ selection: { anchor } });
+			view.focus();
+		}
+		if (place.top !== null) {
+			const top = positionAfter(initialText, place.top);
+			const margins = { y: "start", yMargin: BAR_HEIGHT_PX } as const;
+			view.dispatch({ effects: EditorView.scrollIntoView(top, margins) });
+		}
 
 		return () => view.destroy();
 	}, []);
-
-	useEffect(() => {
-		const view = editor.current;
-		if (!view) return;
-
-		const mode = isCodeOnly
-			? [codeOnlyTheme, linkHint, formulaTooltip(renderedBlocks)]
-			: livePreview(renderedBlocks, openReference);
-		const showMode = viewMode.reconfigure(mode);
-
-		const { left, top } = view.contentDOM.getBoundingClientRect();
-		const isScrolled = top < 0;
-		if (!isScrolled) {
-			view.dispatch({ effects: showMode });
-			return;
-		}
-
-		const barEnd = { x: left, y: BAR_HEIGHT_PX };
-		const keepPlace = EditorView.scrollIntoView(
-			view.posAtCoords(barEnd, false),
-			{ y: "start", yMargin: BAR_HEIGHT_PX },
-		);
-		view.dispatch({ effects: [showMode, keepPlace] });
-	}, [isCodeOnly, renderedBlocks]);
 
 	const codeBlock =
 		openCode &&
@@ -246,6 +252,14 @@ export default function MarkdownEditor({
 					element,
 					id,
 				),
+			)}
+			{openCode && codeBlock?.isInline && (
+				<div className="sticky bottom-3 z-10">
+					<ComponentEditor
+						tag={openCode.tag}
+						onClose={() => setOpenCode(null)}
+					/>
+				</div>
 			)}
 		</>
 	);

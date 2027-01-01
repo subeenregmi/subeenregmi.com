@@ -9,7 +9,7 @@ const editorRoutes = import.meta.env.DEV
 	? [
 			layout("routes/editor/ownOrigin.ts", [
 				route("editor/:uri?", "routes/editor/editor.tsx"),
-				route("api/posts/:uri", "routes/editor/post.ts"),
+				route("api/posts/:uri?", "routes/editor/post.ts"),
 				route("api/mdx/:uri?", "routes/editor/mdx.ts"),
 				route("api/components/:name", "routes/editor/component.ts"),
 				route("references/:uri", "routes/editor/referencesPage.tsx"),

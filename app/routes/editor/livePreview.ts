@@ -21,12 +21,19 @@ import { citedKeys, withNumbers } from "./citing";
 import { closestNode } from "./closestNode";
 import { LIST_ITEM_PADDING_PX } from "./editorTheme";
 import { FOOTNOTE_ID, footnoteMark, footnotesOf } from "./footnotes";
-import { componentRanges, TEXT_BLOCKS, type TextRange } from "./jsx";
+import {
+	moduleCodeOf,
+	openTagAt,
+	PARSE_MS,
+	TEXT_BLOCKS,
+	type TextRange,
+	tagRanges,
+	withModuleCode,
+} from "./jsx";
 import { FORMULAS } from "./markdownSyntax";
 import type { RenderedBlocks } from "./renderedBlocks";
 import { type Block, blockGaps, gapBetween, measureGaps } from "./spacing";
 
-const PARSE_MS = 200;
 const LIST_INDENT_REM = 2;
 const HEADING_PATTERN = /^(?:ATX|Setext)Heading(\d)$/;
 const NUMBER_PATTERN = /^(#+\s+)([\d.]+\s+)/;
@@ -37,6 +44,7 @@ const LIST_ITEM_PATTERN = /^\s*(?:[-*+]|\d+[.)]) /;
 const BLOCKS_WITH_LIVE_RESULT = ["BlockMath", "Component", "Image"];
 const RENDERED_BLOCKS = ["BlockMath", "FencedCode", "HorizontalRule", "Table"];
 const HIDDEN_MARKS = ["CodeMark", "EmphasisMark", "StrikethroughMark"];
+const INLINE_SOURCES = ["Citation", "HTMLBlock", "HTMLTag", "InlineMath"];
 
 interface Preview {
 	blocks: Block[];
@@ -205,6 +213,7 @@ class CheckboxWidget extends WidgetType {
 }
 
 const hidden = Decoration.replace({});
+const inlineSource = Decoration.mark({ class: "cm-inline-source" });
 const hiddenBlock = Decoration.replace({ block: true });
 
 const startEditing = StateEffect.define();
@@ -290,13 +299,22 @@ function createPreview(
 	const decorations: Range<Decoration>[] = [];
 	const markers: Range<Decoration>[] = [];
 	const hiddenBlocks: TextRange[] = [];
+	const openBlocks: TextRange[] = [];
 	const blocks: Block[] = [];
 	const cited = citedKeys(state);
 	const footnotes = footnotesOf(state);
+	const moduleCode = moduleCodeOf(state);
 
-	const isActive = ({ from, to }: TextRange) =>
+	const isTouched = ({ from, to }: TextRange) =>
 		state.field(isEditing) &&
 		selection.ranges.some((range) => range.from <= to && range.to >= from);
+
+	const tags = tagRanges(state);
+	const openTags = tags.filter(isTouched);
+
+	const isActive = (range: TextRange) =>
+		isTouched(range) ||
+		openTags.some((tag) => tag.from <= range.from && tag.to >= range.to);
 
 	const hide = (from: number, to: number) => {
 		if (from < to) decorations.push(hidden.range(from, to));
@@ -323,7 +341,9 @@ function createPreview(
 				line.startsWith(indent) ? line.slice(indent.length) : line,
 			)
 			.join("\n");
-		const source = TEXT_BLOCKS.includes(name) ? text : withNumbers(text, cited);
+		const source = TEXT_BLOCKS.includes(name)
+			? text
+			: withModuleCode(withNumbers(text, cited), moduleCode);
 
 		const block = { from: first.from, to: last.to };
 		if (indent === "") blocks.push({ ...block, style: source });
@@ -336,6 +356,7 @@ function createPreview(
 			return;
 		}
 
+		openBlocks.push(block);
 		addLineClass(block, "cm-source");
 		if (BLOCKS_WITH_LIVE_RESULT.includes(name)) {
 			const result = Decoration.widget({ widget, block: true, side: 1 });
@@ -343,8 +364,16 @@ function createPreview(
 		}
 	};
 
-	const components = componentRanges(state);
-	for (const range of components) addRendered(range, "Component");
+	for (const range of tags) {
+		if (range.isBlock) addRendered(range, "Component");
+	}
+	const components = tags.filter((tag) => tag.isBlock || !isActive(tag));
+
+	const unfinishedTag =
+		openTags.length === 0 ? openTagAt(state, selection.main.head) : null;
+	for (const { from, to } of unfinishedTag ? [unfinishedTag] : openTags) {
+		decorations.push(inlineSource.range(from, to));
+	}
 
 	tree?.iterate({
 		enter(cursor) {
@@ -357,6 +386,12 @@ function createPreview(
 
 			if (RENDERED_BLOCKS.includes(name)) {
 				addRendered(node, name);
+				return false;
+			}
+
+			if (name === "ModuleCode") {
+				blocks.push({ from, to, style: "Paragraph" });
+				addLineClass(node, "cm-source");
 				return false;
 			}
 
@@ -378,6 +413,10 @@ function createPreview(
 				const textStyle = isFootnote ? "Paragraph" : name;
 				const style = heading ? `ATXHeading${heading[1]}` : textStyle;
 				blocks.push({ from, to, style });
+			}
+
+			if (INLINE_SOURCES.includes(name)) {
+				decorations.push(inlineSource.range(from, to));
 			}
 
 			if (name === "InlineMath" || name === "Image") {
@@ -510,6 +549,22 @@ function createPreview(
 			}
 		},
 	});
+
+	const ownBlocks = [...hiddenBlocks, ...openBlocks];
+	for (const { from, to } of components) {
+		const isInBlock = ownBlocks.some(
+			(block) => block.from <= from && block.to >= to,
+		);
+		if (isInBlock) continue;
+
+		const source = withNumbers(doc.sliceString(from, to), cited);
+		const widget = new RenderedWidget(
+			withModuleCode(source, moduleCode),
+			true,
+			renderedBlocks,
+		);
+		decorations.push(Decoration.replace({ widget }).range(from, to));
+	}
 
 	blocks.sort((a, b) => a.from - b.from);
 	const paragraph = { from: doc.length, to: doc.length, style: "Paragraph" };
