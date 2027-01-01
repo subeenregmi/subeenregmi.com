@@ -1,14 +1,12 @@
 import { run } from "@mdx-js/mdx";
-import type { MDXModule } from "mdx/types";
+import type { MDXContent } from "mdx/types";
 import {
 	Component,
 	memo,
 	type PropsWithChildren,
-	Suspense,
-	use,
-	useDeferredValue,
 	useEffect,
 	useRef,
+	useState,
 } from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { blogComponents } from "@/blogComponents";
@@ -28,21 +26,61 @@ const inlineComponents = {
 	p: ({ children }: PropsWithChildren) => children,
 };
 
-const mdxModules = new Map<string, Promise<MDXModule>>();
+type Rendered =
+	| { source: string; renderContent: MDXContent }
+	| { source: string; problem: { message: string } };
 
-async function fetchMdxModule(source: string) {
-	const compiled = await fetchCompiledMdx(source);
-	if ("problem" in compiled) throw new Error(compiled.problem.message);
+const renderings = new Map<string, Promise<Rendered>>();
+const finished = new Map<string, Rendered>();
 
-	return run(compiled.code, { ...jsxRuntime, baseUrl: window.location.href });
+async function fetchRendered(source: string): Promise<Rendered> {
+	try {
+		const compiled = await fetchCompiledMdx(source);
+		if ("problem" in compiled) throw new Error(compiled.problem.message);
+
+		const baseUrl = window.location.href;
+		const module = await run(compiled.code, { ...jsxRuntime, baseUrl });
+		return { source, renderContent: module.default };
+	} catch (problem) {
+		const { message } = problem as Error;
+
+		return { source, problem: { message } };
+	}
 }
 
-function mdxModule(source: string) {
-	const module = mdxModules.get(source) ?? fetchMdxModule(source);
-	mdxModules.set(source, module);
+function renderingOf(source: string) {
+	const known = renderings.get(source);
+	if (known) return known;
 
-	return module;
+	const rendering = fetchRendered(source).then((rendered) => {
+		finished.set(source, rendered);
+
+		return rendered;
+	});
+	renderings.set(source, rendering);
+	return rendering;
 }
+
+function useRendered(source: string) {
+	const [latest, setLatest] = useState<Rendered>();
+
+	useEffect(() => {
+		let isCurrent = true;
+		renderingOf(source).then((rendered) => {
+			if (isCurrent) setLatest(rendered);
+		});
+
+		return () => {
+			isCurrent = false;
+		};
+	}, [source]);
+
+	return finished.get(source) ?? latest;
+}
+
+const Problem = ({ message }: { message: string }) => (
+	<span className="font-code text-base text-sred">{message}</span>
+);
 
 class ProblemBoundary extends Component<
 	PropsWithChildren<{ source: string }>,
@@ -60,24 +98,46 @@ class ProblemBoundary extends Component<
 
 	render() {
 		const { problem } = this.state;
-		if (!problem) return this.props.children;
 
-		return (
-			<span className="font-code text-base text-sred">{problem.message}</span>
+		return problem ? (
+			<Problem message={problem.message} />
+		) : (
+			this.props.children
 		);
 	}
 }
 
-function Content({ source, isInline }: { source: string; isInline: boolean }) {
-	const { default: renderContent } = use(mdxModule(source));
+interface ContentProps {
+	renderContent: MDXContent;
+	isInline: boolean;
+}
 
-	return renderContent({
+const Content = ({ renderContent, isInline }: ContentProps) =>
+	renderContent({
 		components: {
 			...markdownComponents,
 			...blogComponents,
 			...(isInline && inlineComponents),
 		},
 	});
+
+export function RenderedMdx({
+	source,
+	isInline = false,
+}: {
+	source: string;
+	isInline?: boolean;
+}) {
+	const rendered = useRendered(source);
+	if (!rendered) return null;
+
+	if ("problem" in rendered) return <Problem {...rendered.problem} />;
+
+	return (
+		<ProblemBoundary source={rendered.source}>
+			<Content renderContent={rendered.renderContent} isInline={isInline} />
+		</ProblemBoundary>
+	);
 }
 
 function trimOuterMargins(content: HTMLElement) {
@@ -103,7 +163,6 @@ function MdxBlock({
 	onCode: (tag: string | null) => void;
 	onResize: () => void;
 }) {
-	const shownSource = useDeferredValue(source);
 	const Wrapper = isInline ? "span" : "div";
 	const content = useRef<HTMLDivElement & HTMLSpanElement>(null);
 	const code = useRef<HTMLDivElement>(null);
@@ -148,11 +207,7 @@ function MdxBlock({
 				ref={content}
 				className={isInline ? "cm-rendered" : "cm-rendered flow-root"}
 			>
-				<ProblemBoundary source={shownSource}>
-					<Suspense>
-						<Content source={shownSource} isInline={isInline} />
-					</Suspense>
-				</ProblemBoundary>
+				<RenderedMdx source={source} isInline={isInline} />
 			</Wrapper>
 			{isComponent && (
 				<div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
@@ -191,13 +246,5 @@ function MdxBlock({
 		</Wrapper>
 	);
 }
-
-export const RenderedMdx = ({ source }: { source: string }) => (
-	<ProblemBoundary source={source}>
-		<Suspense>
-			<Content source={source} isInline={false} />
-		</Suspense>
-	</ProblemBoundary>
-);
 
 export default memo(MdxBlock);
