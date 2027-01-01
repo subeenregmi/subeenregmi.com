@@ -1,3 +1,4 @@
+import { jsxLanguage } from "@codemirror/lang-javascript";
 import { StreamLanguage } from "@codemirror/language";
 import { stexMath } from "@codemirror/legacy-modes/mode/stex";
 import { parseMixed } from "@lezer/common";
@@ -7,6 +8,7 @@ export const FORMULAS = ["BlockMath", "InlineMath"];
 
 const latex = StreamLanguage.define(stexMath);
 
+const MODULE_CODE_PATTERN = /^(?:import|export) /;
 const MATH_FENCE_PATTERN = /^\s*\$\$+[^$]*$/;
 const MATH_FENCE_END_PATTERN = /^\s*\$\$+\s*$/;
 const CITATION_PATTERN = /^\\cite\{[^}\n]*\}/;
@@ -15,14 +17,19 @@ const FOOTNOTE_DEFINITION_PATTERN = /^\[\^[^\]\s]+\]:/;
 const INDENTED_PATTERN = /^(?: {4}|\t)/;
 const INLINE_MATH_PATTERN = /^(\$+)[^$]+\1(?!\$)/;
 
+const hasOpenBracket = (code: string) =>
+	(code.match(/[([{]/g)?.length ?? 0) > (code.match(/[)\]}]/g)?.length ?? 0);
+
 export const mdxSyntax: MarkdownConfig = {
 	remove: ["IndentedCode"],
-	wrap: parseMixed(({ name, from, to }) =>
-		FORMULAS.includes(name)
-			? { parser: latex.parser, overlay: [{ from, to }] }
-			: null,
-	),
+	wrap: parseMixed(({ name, from, to }) => {
+		const overlay = [{ from, to }];
+		if (name === "ModuleCode") return { parser: jsxLanguage.parser, overlay };
+
+		return FORMULAS.includes(name) ? { parser: latex.parser, overlay } : null;
+	}),
 	defineNodes: [
+		{ name: "ModuleCode", block: true },
 		{ name: "BlockMath", block: true },
 		{ name: "FootnoteDefinition", block: true },
 		"InlineMath",
@@ -30,6 +37,27 @@ export const mdxSyntax: MarkdownConfig = {
 		"FootnoteReference",
 	],
 	parseBlock: [
+		{
+			name: "ModuleCode",
+			before: "LinkReference",
+			parse(context, line) {
+				const isTopLevel = context.depth === 1;
+				if (!isTopLevel || !MODULE_CODE_PATTERN.test(line.text)) return false;
+
+				const start = context.lineStart;
+				let code = line.text;
+				while (context.nextLine()) {
+					const isBlank = line.text.trim() === "";
+					if (isBlank && !hasOpenBracket(code)) break;
+
+					code += `\n${line.text}`;
+				}
+
+				const end = start + code.trimEnd().length;
+				context.addElement(context.elt("ModuleCode", start, end));
+				return true;
+			},
+		},
 		{
 			name: "FootnoteDefinition",
 			before: "LinkReference",
@@ -138,7 +166,7 @@ const TAG_PATTERN = new RegExp(
 	"y",
 );
 
-export function componentEnd(text: string, start: number) {
+export function tagEnd(text: string, start: number) {
 	let openTags = 0;
 
 	for (let at = start; at !== -1; at = text.indexOf("<", at)) {
@@ -157,8 +185,7 @@ export function componentEnd(text: string, start: number) {
 		if (isClosing) openTags--;
 		else if (!isSelfClosing) openTags++;
 
-		if (openTags === 0)
-			return /^[ \t]*(?:\n|$)/.test(text.slice(at)) ? at : null;
+		if (openTags === 0) return at;
 	}
 
 	return null;

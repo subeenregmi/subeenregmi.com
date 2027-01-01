@@ -17,6 +17,7 @@ Write `app/components/blog/<name>/index.tsx` with one default export. `app/compo
 ## 2. Write the component
 
 - **Every prop has a default.** `<TransformerModel />` on its own renders a good result. Give a prop to each value that the user may want to tune in the post, such as `layers` or `heads`.
+- **The component and each prop have a doc comment**, `/** ... */`, above the function and above each field of the props interface. The editor shows these texts in its suggestions and on hover, so say what the reader sees and give the unit or the range of a number.
 - **It renders on the server.** The build prerenders each post in Node. Use `window`, `document` and WebGL inside an effect, and release them in its cleanup: the animation loop, the renderer, the observers and the canvas.
 - **Round computed numbers in styles**, such as `toFixed(2)`. Node and the browser differ in the last digits, and React then reports a hydration error.
 - **It fits the post.** The column is 280 to 704 px wide. Fill the width and set a fixed height, so the text below stays in place while the component loads.

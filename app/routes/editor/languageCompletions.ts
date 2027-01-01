@@ -9,6 +9,10 @@ import { LSPPlugin } from "@codemirror/lsp-client";
 import type { EditorView } from "@codemirror/view";
 
 export const PROPERTY = 5;
+const COLOR = 16;
+const BEFORE_LABEL = 40;
+export const LOWEST_BOOST = -99;
+const REACT_PROPS = ["children?", "key?", "ref?"];
 const WORD_PATTERN = /[\w$-]*$/;
 const TRIGGER_PATTERN = /[.<"'`/@:\s]$/;
 const ATTRIBUTE_PATTERN = /<[A-Za-z][\w.]*(?:\s[^<]*)?\s$/;
@@ -19,6 +23,15 @@ interface Position {
 	character: number;
 }
 
+interface CodeCompletion extends Completion {
+	color?: string;
+}
+
+interface Markdown {
+	kind: "markdown";
+	value: string;
+}
+
 export interface Suggestion {
 	label: string;
 	kind?: number;
@@ -26,7 +39,7 @@ export interface Suggestion {
 	filterText?: string;
 	sortText?: string;
 	detail?: string;
-	documentation?: string | { kind: "markdown"; value: string };
+	documentation?: string | Markdown;
 	labelDetails?: { description?: string };
 	additionalTextEdits?: {
 		range: { start: Position; end: Position };
@@ -92,21 +105,65 @@ const applySuggestion =
 		view.dispatch({ changes });
 	};
 
+function documentationElement(plugin: LSPPlugin, text: string | Markdown) {
+	const element = document.createElement("div");
+	element.className = "cm-lsp-documentation";
+	element.innerHTML = plugin.docToHTML(text);
+
+	return element;
+}
+
 const showDetails = (plugin: LSPPlugin, suggestion: Suggestion) => async () => {
 	const { detail, documentation } = await fetchDetails(plugin, suggestion);
 	if (!detail && !documentation) return null;
 
 	const element = document.createElement("div");
-	element.className = "cm-lsp-documentation";
-	if (detail) element.append(detail);
-	if (documentation) {
-		const text = document.createElement("div");
-		text.innerHTML = plugin.docToHTML(documentation);
-		element.append(text);
+	if (detail) {
+		const signature = `\`\`\`tsx\n${detail}\n\`\`\``;
+		const code: Markdown = { kind: "markdown", value: signature };
+		element.append(documentationElement(plugin, code));
+	}
+	if (documentation && suggestion.kind !== COLOR) {
+		element.append(documentationElement(plugin, documentation));
 	}
 
 	return element;
 };
+
+export const showComponent = (view: EditorView, tag: string) => async () => {
+	const plugin = LSPPlugin.get(view);
+	if (!plugin) return null;
+
+	plugin.client.sync();
+	const code = plugin.client.workspace.getFile(plugin.uri)?.doc.toString();
+	const line = code
+		?.split("\n")
+		.findIndex((text) => text.startsWith(`import ${tag} `));
+	const answer = await plugin.client.request<
+		object,
+		{ contents: Markdown } | null
+	>("textDocument/hover", {
+		position: { line, character: "import ".length },
+		textDocument: { uri: plugin.uri },
+	});
+
+	return answer && documentationElement(plugin, answer.contents);
+};
+
+export const colorSquares = [
+	{
+		position: BEFORE_LABEL,
+		render({ color }: CodeCompletion) {
+			if (!color) return null;
+
+			const square = document.createElement("span");
+			square.className = "cm-color";
+			square.style.backgroundColor = color;
+
+			return square;
+		},
+	},
+];
 
 export async function completeCode(
 	context: CompletionContext,
@@ -137,13 +194,17 @@ export async function completeCode(
 	const start = items[0].textEdit?.range.start;
 	return {
 		from: start ? plugin.fromPosition(start) : word.from,
-		options: items.filter(isWanted).map((item) => ({
-			label: item.filterText ?? item.label.replace(/\?$/, ""),
-			detail: item.labelDetails?.description ?? item.detail,
-			sortText: item.sortText,
-			apply: applySuggestion(plugin, item),
-			info: showDetails(plugin, item),
-		})),
+		options: items.filter(isWanted).map(
+			(item): CodeCompletion => ({
+				label: item.filterText ?? item.label.replace(/\?$/, ""),
+				detail: item.labelDetails?.description ?? item.detail,
+				sortText: item.sortText,
+				boost: REACT_PROPS.includes(item.label) ? LOWEST_BOOST : undefined,
+				apply: applySuggestion(plugin, item),
+				info: showDetails(plugin, item),
+				color: item.kind === COLOR ? String(item.documentation) : undefined,
+			}),
+		),
 		validFor: isIncomplete ? undefined : /^[\w$-]*$/,
 	};
 }

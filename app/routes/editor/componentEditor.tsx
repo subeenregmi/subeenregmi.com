@@ -22,7 +22,7 @@ import { codeOnlyTheme, codePanelTheme, editorTheme } from "./editorTheme";
 import { fetchJsonOrFail } from "./fetchJson";
 import { folderOf } from "./jsx";
 import { codeHelp } from "./languageClient";
-import { completeCode } from "./languageCompletions";
+import { colorSquares, completeCode } from "./languageCompletions";
 
 const SAVE_DELAY_MS = 500;
 
@@ -94,6 +94,7 @@ export default function ComponentEditor({
 						bracketMatching(),
 						autocompletion({
 							icons: false,
+							addToOptions: colorSquares,
 							override: [(context) => completeCode(context)],
 						}),
 						codeHelp(path),

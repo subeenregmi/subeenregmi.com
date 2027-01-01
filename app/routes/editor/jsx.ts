@@ -1,12 +1,17 @@
+import { ensureSyntaxTree } from "@codemirror/language";
 import { type EditorState, Text } from "@codemirror/state";
 import { blogComponents } from "@/blogComponents";
 import { closestNode } from "./closestNode";
-import { componentEnd, FORMULAS } from "./markdownSyntax";
+import { FORMULAS, tagEnd } from "./markdownSyntax";
 
-const COMPONENT_START_PATTERN = /^<[A-Za-z]/gm;
+const TAG_START_PATTERN = /<[A-Za-z]/g;
 const OPEN_TAG_PATTERN = /<(?:[A-Za-z][\w.]*(?:\s[^<]*)?)?$/;
-const CODE_NODES = ["FencedCode", "InlineCode", ...FORMULAS];
+const LINE_END_PATTERN = /^[ \t]*(?:\n|$)/;
+const IMPORT_PATTERN = /^import .*$/gm;
+const USES_NAMES_PATTERN = /\{|<[A-Z]/;
+const CODE_NODES = ["FencedCode", "InlineCode", "ModuleCode", ...FORMULAS];
 const CLOSERS: Record<string, string> = { "{": "}", '"': '"', "'": "'" };
+export const PARSE_MS = 200;
 export const TEXT_BLOCKS = ["BlockMath", "FencedCode"];
 
 export interface TextRange {
@@ -14,21 +19,44 @@ export interface TextRange {
 	to: number;
 }
 
-export function componentRanges(state: EditorState) {
+interface TagRange extends TextRange {
+	isBlock: boolean;
+}
+
+export function tagRanges(state: EditorState) {
 	const text = state.doc.toString();
-	const ranges: TextRange[] = [];
+	const ranges: TagRange[] = [];
 
-	for (const { index: from } of text.matchAll(COMPONENT_START_PATTERN)) {
+	for (const { index: from } of text.matchAll(TAG_START_PATTERN)) {
 		const isNested = from < (ranges.at(-1)?.to ?? 0);
-		if (isNested) continue;
+		if (isNested || closestNode(state, from, 1, CODE_NODES)) continue;
 
-		if (closestNode(state, from, 1, TEXT_BLOCKS)) continue;
+		const to = tagEnd(text, from);
+		if (to === null) continue;
 
-		const to = componentEnd(text, from);
-		if (to !== null) ranges.push({ from, to });
+		const startsLine = from === 0 || text[from - 1] === "\n";
+		const endsLine = LINE_END_PATTERN.test(text.slice(to));
+		ranges.push({ from, to, isBlock: startsLine && endsLine });
 	}
 
 	return ranges;
+}
+
+const moduleNodes = (state: EditorState) =>
+	ensureSyntaxTree(state, state.doc.length, PARSE_MS)?.topNode.getChildren(
+		"ModuleCode",
+	) ?? [];
+
+export const moduleCodeOf = (state: EditorState) =>
+	moduleNodes(state)
+		.map(({ from, to }) => state.sliceDoc(from, to))
+		.join("\n\n")
+		.replaceAll(IMPORT_PATTERN, "");
+
+export function withModuleCode(source: string, moduleCode: string) {
+	const usesCode = moduleCode !== "" && USES_NAMES_PATTERN.test(source);
+
+	return usesCode ? `${source}\n\n${moduleCode}` : source;
 }
 
 function missingEnd(openTag: string) {
@@ -63,24 +91,30 @@ export const folderOf = (tag: string) =>
 
 const blank = (text: string) => text.replaceAll(/[^\n]/g, " ");
 
+const separated = (gap: string) =>
+	`;${blank(gap === "" || gap.startsWith("\n") ? gap : gap.slice(1))}`;
+
 export function jsxOf(state: EditorState) {
-	const blocks = componentRanges(state).map((range) => ({ ...range, end: "" }));
+	const ranges = [...tagRanges(state), ...moduleNodes(state)];
+	const code = ranges.map(({ from, to }) => ({ from, to, end: "" }));
 	const { head } = state.selection.main;
 	const openTag = openTagAt(state, head);
-	const isInBlock = blocks.some(({ from, to }) => from < head && to > head);
-	const parts = openTag && !isInBlock ? [...blocks, openTag] : blocks;
+	const isInside = code.some(({ from, to }) => from < head && to > head);
+	const parts = openTag && !isInside ? [...code, openTag] : code;
 	if (parts.length === 0) return null;
 
-	let code = "";
+	let text = "";
 	let last = 0;
 	for (const { from, to, end } of parts.sort((a, b) => a.from - b.from)) {
-		code += `${blank(state.sliceDoc(last, from))}${state.sliceDoc(from, to)}${end};`;
+		const gap = state.sliceDoc(last, from);
+		text += last === 0 ? blank(gap) : separated(gap);
+		text += `${state.sliceDoc(from, to)}${end}`;
 		last = to;
 	}
-	code += blank(state.sliceDoc(last));
+	text += separated(state.sliceDoc(last));
 
 	const imports = Object.keys(blogComponents).map(
 		(tag) => `import ${tag} from "@/components/blog/${folderOf(tag)}";`,
 	);
-	return Text.of([code, ...imports].join("\n").split("\n"));
+	return Text.of([text, ...imports].join("\n").split("\n"));
 }

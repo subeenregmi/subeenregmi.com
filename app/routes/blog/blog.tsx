@@ -9,7 +9,6 @@ import type { Route } from "./+types/blog.tsx";
 
 const SOURCE_URL =
 	"https://github.com/subeenregmi/subeenregmi.com/blob/main/blogs";
-const postComponents = { ...markdownComponents, ...blogComponents };
 
 export async function loader({ params }: Route.LoaderArgs) {
 	if (!Object.hasOwn(blogs, params.uri)) {
@@ -42,7 +41,7 @@ export default function Blog({ params }: Route.ComponentProps) {
 			<Title title={metadata.title} />
 			<hr className="my-6" />
 			<div className={PROSE_CLASS}>
-				<Content components={postComponents} />
+				<Content components={{ ...markdownComponents, ...blogComponents }} />
 			</div>
 		</BlogLayout>
 	);

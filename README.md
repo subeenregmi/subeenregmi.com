@@ -31,7 +31,9 @@ make deploy
 
 Each post has its own references, in a standard BibTeX file next to it: `blogs/my-post.bib` for `blogs/my-post.mdx`. Select **refs** in the editor to edit it, or select a reference under the post. Type `@` there for a book, a thesis, a report, software and other kinds.
 
-Point at a component and select **`</>`** to write its code under the live result. React, types, HTML and Tailwind classes have suggestions, errors and hover text there, and <kbd>Cmd</kbd> <kbd>S</kbd> formats the code. Claude Code can also make a component for you.
+Select **code** to see and change the whole file, with its metadata. A post with a mistake, such as a name that does not exist, is not saved, and the editor shows the line.
+
+Point at a component and select **`</>`** to write its code under the live result. React, types, HTML and Tailwind classes have suggestions, errors and hover text there. A doc comment (`/** ... */`) on the component or on a prop shows in the post editor too. <kbd>Cmd</kbd> <kbd>S</kbd> formats the code. Claude Code can also make a component for you.
 
 Select the eye, in the editor or in the list, to hide a post. A hidden post stays in the repository, which is public, but the build leaves it out of the site.
 

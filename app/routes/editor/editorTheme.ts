@@ -54,16 +54,18 @@ const theme = EditorView.theme({
 	".cm-lineWrapping": { whiteSpace: "pre-wrap" },
 	".cm-line": { padding: "0" },
 	".cm-placeholder": { color: "var(--color-ink-muted)" },
-	"@keyframes cm-show": { to: { visibility: "visible" } },
+	"@keyframes cm-show": { to: { opacity: "1" } },
 	"&.cm-unmeasured .cm-content": {
-		visibility: "hidden",
+		opacity: "0",
 		animation: "cm-show 0s 1s forwards",
 	},
 	".cm-rendered": {
+		pointerEvents: "none",
 		whiteSpace: "normal",
 		wordBreak: "normal",
 		overflowWrap: "normal",
 	},
+	".cm-rendered > *": { pointerEvents: "auto" },
 	".cm-samples": {
 		position: "absolute",
 		insetInline: "0",
@@ -99,6 +101,11 @@ const theme = EditorView.theme({
 		borderLeft: "2px solid",
 		backgroundColor: "var(--color-surface-1)",
 		fontStyle: "italic",
+	},
+	".cm-inline-source": {
+		fontFamily: "var(--font-code)",
+		fontSize: "1rem",
+		fontWeight: "300",
 	},
 	".cm-source": {
 		padding: "0 1rem",
@@ -142,7 +149,24 @@ const theme = EditorView.theme({
 		fontFamily: "var(--font-code)",
 		fontSize: "0.8125rem",
 		lineHeight: "1.5",
+		whiteSpace: "normal",
+	},
+	".cm-lsp-documentation p": { margin: "0.25rem 0" },
+	".cm-lsp-documentation pre": {
+		margin: "0",
+		padding: "0",
+		border: "none",
+		fontSize: "inherit",
 		whiteSpace: "pre-wrap",
+	},
+	".cm-color": {
+		display: "inline-block",
+		width: "0.7rem",
+		height: "0.7rem",
+		marginRight: "0.375rem",
+		border: "1px solid var(--color-ink-muted)",
+		borderRadius: "2px",
+		verticalAlign: "-0.05rem",
 	},
 	".cm-formula": { padding: "0.5rem 1rem" },
 	".cm-completionInfo img": { maxWidth: "12rem", maxHeight: "8rem" },
@@ -171,9 +195,7 @@ export const codeOnlyTheme = EditorView.theme({
 	},
 });
 
-export const codePanelTheme = EditorView.theme({
-	"&": { maxHeight: "60vh" },
-	".cm-scroller": { overflow: "auto" },
+export const codeFileTheme = EditorView.theme({
 	".cm-content": {
 		padding: "0.75rem 1rem 0.75rem 0",
 		fontSize: "0.9375rem",
@@ -192,5 +214,13 @@ export const codePanelTheme = EditorView.theme({
 		backgroundColor: "var(--color-surface-3)",
 	},
 });
+
+export const codePanelTheme = [
+	codeFileTheme,
+	EditorView.theme({
+		"&": { maxHeight: "60vh" },
+		".cm-scroller": { overflow: "auto" },
+	}),
+];
 
 export const editorTheme = [theme, syntaxHighlighting(highlightStyle)];

@@ -1,3 +1,4 @@
+import { tsxLanguage } from "@codemirror/lang-javascript";
 import type { Diagnostic } from "@codemirror/lint";
 import {
 	hoverTooltips,
@@ -22,8 +23,11 @@ import { jsxOf } from "./jsx";
 
 const EVENT = "site:language-server";
 const LANGUAGE = "typescriptreact";
+const CODE_LANGUAGES = ["ts", "tsx", "typescript", LANGUAGE];
 const TIMEOUT_MS = 20_000;
 const FIRST_TYPE_ERROR = 2000;
+const FIRST_MISSING_TYPE = 7000;
+const USED_ABOVE_EXPORT = [2448, 2449, 2454];
 const ERROR = 1;
 const HINT = 4;
 
@@ -145,9 +149,14 @@ function showTagProblems(
 	const problems = diagnostics
 		.filter(({ range, severity, source, code }) => {
 			const isInText = range.end.line < doc.lines;
-			const isSyntax = source === "ts" && Number(code) < FIRST_TYPE_ERROR;
+			const number = Number(code);
+			const isTypeError =
+				number >= FIRST_TYPE_ERROR &&
+				number < FIRST_MISSING_TYPE &&
+				!USED_ABOVE_EXPORT.includes(number);
+			const isMistake = source !== "ts" || isTypeError;
 
-			return isInText && !isSyntax && severity !== HINT;
+			return isInText && isMistake && severity !== HINT;
 		})
 		.map(
 			({ range, message, severity }): Diagnostic => ({
@@ -166,6 +175,8 @@ let client: LSPClient | undefined;
 function languageClient() {
 	client ??= new LSPClient({
 		timeout: TIMEOUT_MS,
+		highlightLanguage: (name) =>
+			CODE_LANGUAGES.includes(name) ? tsxLanguage : null,
 		workspace: (owner) => new OpenFiles(owner),
 		notificationHandlers: {
 			"textDocument/publishDiagnostics": showTagProblems,
