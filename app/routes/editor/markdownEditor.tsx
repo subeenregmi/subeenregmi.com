@@ -64,6 +64,7 @@ import MdxBlock from "./mdxBlock";
 import { type Place, positionAfter } from "./place";
 import { problems } from "./problems";
 import { RenderedBlocks } from "./renderedBlocks";
+import { systemReplacements } from "./systemReplacements";
 import { closePostTags, linkedTags, wrapSelection } from "./tagTyping";
 
 const continueMarkup = insertNewlineContinueMarkupCommand({
@@ -184,6 +185,7 @@ export default function MarkdownEditor({
 				closePostTags,
 				linkedTags,
 				wrapSelection,
+				systemReplacements,
 				mdxComments,
 				followLinks,
 				followAnchors,
