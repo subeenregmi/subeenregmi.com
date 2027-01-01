@@ -36,6 +36,7 @@ if (import.meta.hot) {
 		if (!(tag in loadedComponents)) delete blogComponents[tag];
 	}
 	for (const [tag, component] of Object.entries(loadedComponents)) {
-		blogComponents[tag] ??= component;
+		const keepsState = tag in blogComponents && !import.meta.env.SSR;
+		if (!keepsState) blogComponents[tag] = component;
 	}
 }
