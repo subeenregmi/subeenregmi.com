@@ -40,7 +40,6 @@ import {
 	continueAfterTag,
 	endMarkup,
 	insertLink,
-	toggleStars,
 	toggleTask,
 } from "./commands";
 import { completions } from "./completions";
@@ -51,6 +50,7 @@ import {
 	codeOnlyTheme,
 	editorTheme,
 } from "./editorTheme";
+import { leaveEmphasis, toggleStars } from "./emphasis";
 import { fetchJsonOrFail } from "./fetchJson";
 import { foldMark, foldModuleCode, moduleFolds } from "./folds";
 import { fetchSyntax } from "./hints";
@@ -200,6 +200,7 @@ export default function MarkdownEditor({
 					...completionKeymap,
 					...historyKeymap,
 					...foldKeymap,
+					{ key: "Enter", run: leaveEmphasis },
 					{ key: "Enter", run: endMarkup },
 					{ key: "Enter", run: continueAfterTag },
 					{ key: "Enter", run: continueMarkup },

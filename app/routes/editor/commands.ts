@@ -11,48 +11,8 @@ const TASK_PATTERN = /^\s*(?:[-*+]|\d+[.)]) \[([ xX])\]/;
 const LIST_ITEM_PATTERN = /^\s*(?:[-*+]|\d+[.)]) /;
 const EMPTY_MARKUP_PATTERN =
 	/^(?:(?:[-*+]|\d+[.)]) (?:\[[ xX]\] ?)?|(?:> ?)+)$/;
-const STARS_BEFORE_PATTERN = /\**$/;
-const STARS_AFTER_PATTERN = /^\**/;
 const INDENT_PATTERN = /^\s*/;
 const LINE_START_PATTERN = /^\s*(?:(?:[-*+]|\d+[.)]) (?:\[[ xX]\] )?|(?:> ?)*)/;
-
-export const toggleStars =
-	(count: 1 | 2): StateCommand =>
-	({ state, dispatch }) => {
-		const mark = "*".repeat(count);
-
-		const toggled = state.changeByRange(({ from, to }) => {
-			const line = state.doc.lineAt(from);
-			const before = state.sliceDoc(line.from, from);
-			const after = state.sliceDoc(to, state.doc.lineAt(to).to);
-			const stars = Math.min(
-				before.match(STARS_BEFORE_PATTERN)?.[0].length ?? 0,
-				after.match(STARS_AFTER_PATTERN)?.[0].length ?? 0,
-			);
-
-			const isMarked = count === 1 ? stars % 2 === 1 : stars >= 2;
-			if (isMarked) {
-				return {
-					changes: [
-						{ from: from - count, to: from },
-						{ from: to, to: to + count },
-					],
-					range: EditorSelection.range(from - count, to - count),
-				};
-			}
-
-			return {
-				changes: [
-					{ from, insert: mark },
-					{ from: to, insert: mark },
-				],
-				range: EditorSelection.range(from + count, to + count),
-			};
-		});
-
-		dispatch(state.update(toggled, { userEvent: "input" }));
-		return true;
-	};
 
 export const insertLink: Command = (view) => {
 	view.dispatch(

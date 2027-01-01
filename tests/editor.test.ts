@@ -15,6 +15,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
+import { markdown } from "@codemirror/lang-markdown";
+import { EditorState } from "@codemirror/state";
+import { runnerImport } from "vite";
 import { titleIn, withMetadata } from "../app/routes/editor/postFile.ts";
 
 const SITE_FILES = [
@@ -696,6 +699,33 @@ title: 'x', hidden: true,
 	assert.equal(
 		withMetadata(changed, { hidden: false }),
 		changed.replace("    hidden: true,\n}", "}"),
+	);
+});
+
+test("bold keeps the lines around the selected lines", async () => {
+	type Emphasis = typeof import("../app/routes/editor/emphasis.ts");
+	const { module } = await runnerImport<Emphasis>(
+		"/app/routes/editor/emphasis.ts",
+		{ configFile: false, resolve: { tsconfigPaths: true } },
+	);
+	const doc = "First.\n\nSecond line.\n\n- third\n\nLast.";
+	const selection = {
+		anchor: doc.indexOf("Second"),
+		head: doc.indexOf("Last"),
+	};
+	const state = EditorState.create({ doc, selection, extensions: markdown() });
+
+	let changed = state;
+	module.toggleStars(2)({
+		state,
+		dispatch: (transaction) => {
+			changed = transaction.state;
+		},
+	});
+
+	assert.equal(
+		changed.doc.toString(),
+		"First.\n\n**Second line.**\n\n- **third**\n\nLast.",
 	);
 });
 

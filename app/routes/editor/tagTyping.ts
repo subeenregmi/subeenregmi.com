@@ -1,6 +1,7 @@
 import { syntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState, Prec } from "@codemirror/state";
 import { type Command, EditorView, keymap } from "@codemirror/view";
+import { textParts } from "./emphasis";
 import { isOpenTag, openTagAt } from "./jsx";
 import { TAG, tagEnd, VOID_ELEMENTS } from "./markdownSyntax";
 
@@ -177,13 +178,20 @@ export const wrapSelection = EditorView.inputHandler.of(
 		const { state } = view;
 		if (state.selection.main.empty || !WRAPPERS.includes(typed)) return false;
 
-		const wrapped = state.changeByRange(({ from, to }) => ({
-			changes: [
-				{ from, insert: typed },
-				{ from: to, insert: typed },
-			],
-			range: EditorSelection.range(from + 1, to + 1),
-		}));
+		const wrapped = state.changeByRange((range) => {
+			const parts = textParts(state, range);
+			const texts = parts.length === 0 ? [range] : parts;
+			const { from } = texts[0];
+			const { to } = texts[texts.length - 1];
+
+			return {
+				changes: texts.map((text) => [
+					{ from: text.from, insert: typed },
+					{ from: text.to, insert: typed },
+				]),
+				range: EditorSelection.range(from + 1, to + texts.length * 2 - 1),
+			};
+		});
 		view.dispatch(wrapped, { userEvent: "input.type" });
 		return true;
 	},
