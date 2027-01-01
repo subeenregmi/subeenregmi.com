@@ -227,9 +227,12 @@ test("an image with a title shows it as a caption", () => {
 
 test("the built site has no editor", async () => {
 	const { routes } = await import(join(testSite, "build/server/index.js"));
-	const scripts = globSync(join(testSite, "build/**/*.js"))
-		.map((path) => readFileSync(path, "utf8"))
-		.join("");
+	const readBuild = (type: string) =>
+		globSync(join(testSite, `build/**/*.${type}`))
+			.map((path) => readFileSync(path, "utf8"))
+			.join("");
+	const scripts = readBuild("js");
+	const styles = readBuild("css");
 
 	assert.deepEqual(Object.keys(routes).sort(), [
 		"index",
@@ -239,5 +242,6 @@ test("the built site has no editor", async () => {
 		"routes/whoami/whoami",
 	]);
 	assert.equal(scripts.match(/new post|\/editor\//), null);
+	assert.doesNotMatch(styles, /field-sizing/);
 	assert.match(scripts, /published chart/);
 });
