@@ -15,6 +15,7 @@ import { mdxOptions } from "../../../mdxOptions.ts";
 import { METADATA_PATTERN } from "../../../publishedPosts.ts";
 import { HIDDEN_LINE, postFile } from "./postFile.ts";
 import { unwrapProse, wrapProse } from "./prose.server.ts";
+import { runProblem, type ShownText } from "./runProblem.server.ts";
 import { slugOf } from "./slug.ts";
 
 export interface Post {
@@ -130,6 +131,12 @@ export async function openPost(uri: string): Promise<OpenPost> {
 	return { post: await parseFile(uri, text), saved: { uri, revision } };
 }
 
+async function checkRuns(text: string, path: string, shown: ShownText) {
+	const problem = await runProblem(text, path, shown);
+
+	if (problem) throw refusal(problem);
+}
+
 function writePost(
 	uri: string,
 	text: string,
@@ -162,6 +169,7 @@ export async function savePost(post: Post, saved: SavedPost | null) {
 	const savedPath = postPath(saved?.uri ?? post.uri);
 	const tree = await parseMdxOrFail(post.body, savedPath);
 	const text = postFile(post, wrapProse(post.body, tree));
+	await checkRuns(text, savedPath, { source: post.body, tree });
 
 	return writePost(post.uri, text, saved);
 }
@@ -173,7 +181,8 @@ export async function saveFile(
 ) {
 	await readMetadataOrFail(text);
 	const savedPath = postPath(saved?.uri ?? uri);
-	await parseMdxOrFail(text, savedPath);
+	const tree = await parseMdxOrFail(text, savedPath);
+	await checkRuns(text, savedPath, { source: text, tree });
 
 	return writePost(uri, text, saved);
 }

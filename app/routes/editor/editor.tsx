@@ -13,6 +13,7 @@ import { newPost, openPost } from "./posts.server";
 import { slugOf } from "./slug";
 import VisibilityToggle from "./visibilityToggle";
 
+const NOT_FOUND = 404;
 const SAVE_DELAY_MS = 500;
 const PAGE_CHECK_MS = 100;
 const MAX_PAGE_CHECKS = 50;
@@ -30,8 +31,8 @@ const focusOn = (selector: string) =>
 
 async function openWhenServed(url: string) {
 	for (let check = 0; check < MAX_PAGE_CHECKS; check++) {
-		const { ok } = await fetch(url);
-		if (ok) break;
+		const { status } = await fetch(url);
+		if (status !== NOT_FOUND) break;
 
 		await new Promise((resolve) => setTimeout(resolve, PAGE_CHECK_MS));
 	}
@@ -183,7 +184,8 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 		if (!isSaved()) event.preventDefault();
 	});
 
-	const message = problem || saveProblem || status;
+	const shownProblem = problem || saveProblem;
+	const message = shownProblem || status;
 
 	return (
 		<BlogLayout>
@@ -246,7 +248,14 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 						}}
 					/>
 				)}
-				<output className="min-w-0 truncate" title={message}>
+				<output
+					className={cn(
+						"min-w-0 truncate",
+						shownProblem &&
+							"absolute inset-x-0 top-full pb-2 bg-page text-sred hover:whitespace-normal",
+					)}
+					title={message}
+				>
 					{message}
 				</output>
 				{!isCodeOnly && (

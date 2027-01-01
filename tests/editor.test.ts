@@ -12,7 +12,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
@@ -185,6 +185,70 @@ test("broken text keeps the last good file", async () => {
 	assert.match(readTestFile("blogs/test-broken.mdx"), /\n\ntext\n$/);
 });
 
+test("a name or component that does not exist is refused with its line", async () => {
+	const { result: saved } = await saveTestPost("test-names");
+	const save = async (body: string) =>
+		(await saveTestPost("test-names", { body }, saved)).result.message;
+
+	assert.deepEqual(
+		[
+			await save(
+				"my missing list\n\nIs <TestChart size={missing}>x</TestChart>",
+			),
+			await save("a\n\nb\n\n<NoSuch />"),
+			await save("{[].at(0).size}"),
+		],
+		[
+			"line 3: missing is not defined",
+			"line 5: there is no component <NoSuch />",
+			"Cannot read properties of undefined (reading 'size')",
+		],
+	);
+	assert.match(readTestFile("blogs/test-names.mdx"), /\n\ntext\n$/);
+});
+
+test("a post can use its own names, its metadata and real imports", async () => {
+	const { status } = await saveTestPost("test-own-names", {
+		body: `<TestChart size={own} /> is {metadata.title}
+
+export const own = 1;`,
+	});
+	const save = async (from: string) => {
+		const body = `Text.\n\nimport Own from "${from}";\n\n<Own />`;
+		const { result } = await saveTestPost(`test-import-${from.length}`, {
+			body,
+		});
+
+		return result.message;
+	};
+
+	assert.equal(status, 200);
+	assert.deepEqual(
+		[await save("../app/components/blog/testChart"), await save("@/missing")],
+		[undefined, 'line 3: the site cannot import "@/missing"'],
+	);
+});
+
+test("an edited component shows on the post page", async () => {
+	const component = testFile("app/components/blog/testLabel/index.tsx");
+	mkdirSync(dirname(component));
+	writeFileSync(component, "export default () => <p>first label</p>;");
+	const readLabel = async () => {
+		await setTimeout(WATCH_MS);
+		const page = await fetch(`${testUrl}/blog/test-label`);
+
+		return (await page.text()).match(/(?:first|new) label/)?.[0];
+	};
+	await setTimeout(WATCH_MS);
+	await saveTestPost("test-label", { body: "<TestLabel />" });
+
+	const before = await readLabel();
+	writeFileSync(component, "export default () => <p>new label</p>;");
+	const after = await readLabel();
+
+	assert.deepEqual([before, after], ["first label", "new label"]);
+});
+
 test("an old page cannot save over newer text", async () => {
 	const first = await saveTestPost("test-stale", { body: "first" });
 	await saveTestPost("test-stale", { body: "second" }, first.result);
@@ -292,6 +356,72 @@ test("the local site does not count visits", async () => {
 	const page = await fetch(`${testUrl}/blogs`);
 
 	assert.doesNotMatch(await page.text(), /umami/);
+});
+
+test("a whole file is saved as written and read back as a post", async () => {
+	const url = "/api/posts/test-file";
+	const { result: saved } = await saveTestPost("test-file");
+	const text = `export const metadata = {
+    title: "Own title", // mine
+    description: "Own words",
+    date: new Date("2021-04-05"),
+    hidden: true,
+}
+
+One
+two.
+`;
+
+	const written = await sendTestRequest(
+		url,
+		"PUT",
+		JSON.stringify({ text, saved }),
+	);
+	const file = await sendTestRequest(url, "GET");
+	const post = await sendTestRequest(url, "POST", JSON.stringify({ text }));
+
+	assert.equal(written.status, 200);
+	assert.equal(readTestFile("blogs/test-file.mdx"), text);
+	assert.equal(file.result.text, text);
+	assert.deepEqual(post.result, {
+		uri: "test-file",
+		title: "Own title",
+		description: "Own words",
+		date: "2021-04-05",
+		hidden: true,
+		body: "One two.",
+	});
+});
+
+test("a whole file with a mistake, or an old one, keeps the last good file", async () => {
+	const { result: saved } = await saveTestPost("test-bad-file");
+	const good = readTestFile("blogs/test-bad-file.mdx");
+	const save = async (text: string, from = saved) => {
+		const body = JSON.stringify({ text, saved: from });
+		const { result } = await sendTestRequest(
+			"/api/posts/test-bad-file",
+			"PUT",
+			body,
+		);
+
+		return result.message;
+	};
+
+	assert.deepEqual(
+		[
+			await save("Only words."),
+			await save(good.replace(/ {4}description.*\n/, "")),
+			await save(`${good}\n<oops`),
+			await save(good, { ...saved, revision: "old" }),
+		],
+		[
+			"the file must start with its metadata",
+			"the metadata has a mistake: a title or a description is missing",
+			"line 9: Unexpected end of file in name, expected a name character such as letters, digits, `$`, or `_`; whitespace before attributes; or the end of the tag",
+			"the post changed on disk, reload the page to see it",
+		],
+	);
+	assert.equal(readTestFile("blogs/test-bad-file.mdx"), good);
 });
 
 test("a post cannot leave the blogs folder", async () => {
@@ -504,7 +634,7 @@ test("a component is made and saved, and broken or old code is refused", async (
 	const unexported = await save("const a = 1;", saved.revision);
 	const old = await save("export default () => null;", made.revision);
 
-	assert.match(made.code, /^export default function TestMade\(/);
+	assert.match(made.code, /^export default function TestMade\(/m);
 	assert.equal(again.status, 409);
 	assert.equal(broken.status, 409);
 	assert.match(broken.result.message, /^line 2: /);
