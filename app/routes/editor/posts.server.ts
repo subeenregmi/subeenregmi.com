@@ -5,6 +5,7 @@ import {
 	readFileSync,
 	renameSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { basename, extname } from "node:path";
@@ -76,6 +77,8 @@ export function readPostOrFail(uri: string) {
 	const revision = createHash("sha256").update(text).digest("hex");
 	return { text, revision };
 }
+
+export const postSavedAt = (uri: string) => statSync(postPath(uri)).mtimeMs;
 
 async function parseMdxOrFail(body: string, path: string) {
 	try {
