@@ -61,7 +61,7 @@ import { followAnchors, followLinks, linkHint } from "./links";
 import { editingState, formulaTooltip, livePreview } from "./livePreview";
 import { mdxComments, mdxSyntax } from "./markdownSyntax";
 import MdxBlock from "./mdxBlock";
-import { type Place, positionAfter } from "./place";
+import { heightUnderBar, type Place, positionAfter } from "./place";
 import { problems } from "./problems";
 import { RenderedBlocks } from "./renderedBlocks";
 import { systemReplacements } from "./systemReplacements";
@@ -213,6 +213,7 @@ export default function MarkdownEditor({
 					indentWithTab,
 				]),
 				EditorView.lineWrapping,
+				EditorView.scrollMargins.of((view) => ({ top: heightUnderBar(view) })),
 				EditorView.contentAttributes.of({
 					"aria-label": "post",
 					spellcheck: String(!isCodeOnly),
@@ -252,8 +253,10 @@ export default function MarkdownEditor({
 		}
 		if (place.top !== null) {
 			const top = positionAfter(initialText, place.top);
-			const margins = { y: "start", yMargin: BAR_HEIGHT_PX } as const;
-			view.dispatch({ effects: EditorView.scrollIntoView(top, margins) });
+			const yMargin = BAR_HEIGHT_PX - heightUnderBar(view);
+			view.dispatch({
+				effects: EditorView.scrollIntoView(top, { y: "start", yMargin }),
+			});
 		}
 
 		return () => view.destroy();
