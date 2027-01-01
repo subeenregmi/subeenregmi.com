@@ -82,7 +82,7 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 
 	const isNewPost = loaderData.saved === null;
 	const followsTitle = isNewPost && post.uri === slugOf(post.title);
-	const referencesUrl = `/references?post=${post.uri}`;
+	const referencesUrl = `/references/${post.uri}`;
 
 	const save = () => {
 		saving.current = saving.current
@@ -158,13 +158,15 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 				>
 					blogs
 				</a>
-				<a
-					href={referencesUrl}
-					className="hover:text-ink-soft"
-					onClick={saveAndOpen(referencesUrl)}
-				>
-					refs
-				</a>
+				{post.uri !== "" && (
+					<a
+						href={referencesUrl}
+						className="hover:text-ink-soft"
+						onClick={saveAndOpen(referencesUrl)}
+					>
+						refs
+					</a>
+				)}
 				<label className="flex grow shrink-0 min-w-36">
 					/blog/
 					<input

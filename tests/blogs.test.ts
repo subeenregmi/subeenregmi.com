@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
-	appendFileSync,
 	cpSync,
 	globSync,
 	mkdirSync,
@@ -64,6 +63,15 @@ const HIDDEN_TEST_POST = `export const metadata = {
 Hidden words.
 `;
 
+const OTHER_TEST_POST = `export const metadata = {
+	title: "Other post",
+	description: "Another test post.",
+	date: new Date(Date.UTC(2020, 0, 1)),
+}
+
+Words \\cite{doe}.
+`;
+
 const SITE_FILES = [
 	"app",
 	"blogs",
@@ -105,7 +113,12 @@ before(() => {
 	writeFileSync(join(testSite, "blogs/test-post.mdx"), TEST_POST);
 	writeFileSync(join(testSite, "blogs/test-secret.mdx"), HIDDEN_TEST_POST);
 	addTestComponent("app/components/blog/testChart", "published chart");
-	appendFileSync(join(testSite, "blogs/references.bib"), TEST_LIBRARY);
+	writeFileSync(join(testSite, "blogs/test-post.bib"), TEST_LIBRARY);
+	writeFileSync(join(testSite, "blogs/test-other.mdx"), OTHER_TEST_POST);
+	writeFileSync(
+		join(testSite, "blogs/test-other.bib"),
+		"@book{doe, title={Other Paper}, author={Poe, Pat}, year={2005}}",
+	);
 
 	execFileSync("node_modules/.bin/react-router", ["build"], { cwd: testSite });
 });
@@ -227,6 +240,13 @@ test("citations are numbered by first use and listed under a line", () => {
 		["reference-1", "J. Doe, Doe Paper, PhD thesis, Bath, 1999."],
 		["reference-2", "R. Roe, Roe Paper, Tests, 2001."],
 	]);
+});
+
+test("two posts can use the same key for their own papers", () => {
+	const html = readTestPage("blog/test-other").replaceAll(/<[^>]*>/g, "");
+
+	assert.match(html, /P\. Poe, Other Paper, 2005\./);
+	assert.doesNotMatch(html, /Doe Paper/);
 });
 
 test("an image with a title shows it as a caption", () => {

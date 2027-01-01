@@ -22,10 +22,13 @@ const unbrokenTyping: Plugin = {
 	apply: "serve",
 	hotUpdate({ file, modules }) {
 		const isWritten =
-			file.endsWith(".mdx") || file.includes("/app/components/blog/");
+			/\.(?:bib|mdx)$/.test(file) || file.includes("/app/components/blog/");
 		if (!isWritten) return;
 
-		return modules.filter(({ importers }) => importers.size > 0);
+		const post = file.replace(/\.bib$/, ".mdx");
+		const posts = this.environment.moduleGraph.getModulesByFile(post) ?? [];
+		const changed = file === post ? modules : [...posts];
+		return changed.filter(({ importers }) => importers.size > 0);
 	},
 };
 

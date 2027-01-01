@@ -4,6 +4,7 @@ import { closestNode } from "./closestNode";
 import { fetchJsonOrFail } from "./fetchJson";
 import { fetchReferences } from "./hints";
 import { FORMULAS } from "./markdownSyntax";
+import { openPostUri } from "./openPost";
 import { isPaper } from "./paperSource";
 
 const CITATION_PATTERN = /\\cite\{([^}\n]*)\}/g;
@@ -45,7 +46,10 @@ export async function addPaper(
 	onProblem: (message: string) => void,
 ) {
 	try {
-		const { key } = await fetchJsonOrFail("/api/papers", {
+		const uri = openPostUri();
+		if (uri === "") throw new Error("the post needs a title first");
+
+		const { key } = await fetchJsonOrFail(`/api/papers/${uri}`, {
 			method: "POST",
 			body: entry,
 		});

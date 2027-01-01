@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import { on, once } from "node:events";
 import {
-	appendFileSync,
 	cpSync,
 	existsSync,
 	mkdirSync,
@@ -116,10 +115,6 @@ before(async () => {
 	);
 	symlinkSync(resolve("node_modules"), testFile("node_modules"));
 	writeFileSync(testFile("blogs/test-suggested.mdx"), SUGGESTED_TEST_POST);
-	appendFileSync(
-		testFile("blogs/references.bib"),
-		"\n@book{kept, title={Kept}}\n",
-	);
 
 	testServer = spawn("node_modules/.bin/react-router", ["dev"], {
 		cwd: testSite,
@@ -207,12 +202,18 @@ test("a post cannot take the URL of another post", async () => {
 	await saveTestPost("test-taken", { body: "taken" });
 	const other = await saveTestPost("test-other");
 
-	const moved = await saveTestPost("test-taken", {}, other.result);
+	writeFileSync(testFile("blogs/test-library.bib"), "@book{old, title={Old}}");
 
-	assert.deepEqual(moved, {
+	const moved = await saveTestPost("test-taken", {}, other.result);
+	const movedOnLibrary = await saveTestPost("test-library", {}, other.result);
+	const fresh = await saveTestPost("test-library", { body: "\\cite{old}" });
+
+	const refusal = {
 		status: 409,
 		result: { message: "another post already uses this URL" },
-	});
+	};
+	assert.deepEqual([moved, movedOnLibrary], [refusal, refusal]);
+	assert.equal(fresh.status, 200);
 	assert.match(readTestFile("blogs/test-taken.mdx"), /\n\ntaken\n$/);
 });
 
@@ -250,13 +251,22 @@ test("a save does not reload the page after the post file was replaced", async (
 	assert.deepEqual([...new Set(messages)].sort(), ["custom", "update"]);
 });
 
-test("a changed URL moves the file", async () => {
+test("a changed URL moves the post and its references", async () => {
 	const { result: saved } = await saveTestPost("test-before");
+	writeFileSync(testFile("blogs/test-before.bib"), "@book{kept, title={Kept}}");
 
-	await saveTestPost("test-after", {}, saved);
+	await saveTestPost("test-after", { body: "See \\cite{kept}." }, saved);
 
 	assert.equal(existsSync(testFile("blogs/test-before.mdx")), false);
-	assert.match(readTestFile("blogs/test-after.mdx"), /\n\ntext\n$/);
+	assert.equal(existsSync(testFile("blogs/test-before.bib")), false);
+	assert.match(
+		readTestFile("blogs/test-after.mdx"),
+		/\n\nSee \\cite\{kept\}\.\n$/,
+	);
+	assert.equal(
+		readTestFile("blogs/test-after.bib"),
+		"@book{kept, title={Kept}}",
+	);
 });
 
 test("the eye hides a post, a save keeps it hidden, and the eye shows it", async () => {
@@ -294,7 +304,9 @@ test("a post cannot leave the blogs folder", async () => {
 });
 
 test("a paper is found by its DOI, laid out and saved once", async () => {
-	const add = (text: string) => sendTestRequest("/api/papers", "POST", text);
+	await saveTestPost("test-papers");
+	const add = (text: string) =>
+		sendTestRequest("/api/papers/test-papers", "POST", text);
 
 	const first = await add("10.1234/test");
 	const second = await add("https://doi.org/10.1234/test");
@@ -305,49 +317,71 @@ test("a paper is found by its DOI, laid out and saved once", async () => {
 	assert.deepEqual(unknown.result, {
 		message: "doi.org does not know this link.",
 	});
-	assert.deepEqual(
-		readTestFile("blogs/references.bib").match(/@article\{doe1999.*?\n\}/gs),
-		[
-			`@article{doe1999test,
+	assert.equal(
+		readTestFile("blogs/test-papers.bib"),
+		`@article{doe1999test,
   title = {The Test Paper},
   author = {Doe, Jane},
   year = {1999},
   DOI = {10.1234/test}
-}`,
-		],
+}
+`,
 	);
 });
 
 test("a web page without a DOI becomes a reference", async () => {
-	await sendTestRequest("/api/papers", "POST", "https://page.example/post");
-	const gone = await sendTestRequest(
-		"/api/papers",
-		"POST",
-		"https://page.example/gone",
-	);
+	await saveTestPost("test-page");
+	const url = "/api/papers/test-page";
+	await sendTestRequest(url, "POST", "https://page.example/post");
+	const gone = await sendTestRequest(url, "POST", "https://page.example/gone");
 
 	assert.deepEqual(gone.result, {
 		message: "page.example does not know this link.",
 	});
 	assert.match(
-		readTestFile("blogs/references.bib"),
+		readTestFile("blogs/test-page.bib"),
 		/@misc\{roepage,\n {2}title = \{A Page & More\},\n {2}author = \{Ann Roe\},\n {2}url = \{https:\/\/page\.example\/post\}\n\}/,
 	);
 });
 
+test("an edited reference shows on the post page", async () => {
+	const { result: post } = await saveTestPost("test-fresh");
+	const library = testFile("blogs/test-fresh.bib");
+	writeFileSync(library, "@book{kept, title={First Title}}");
+	await saveTestPost("test-fresh", { body: "See \\cite{kept}." }, post);
+	const readTitles = async () => {
+		await setTimeout(WATCH_MS);
+		const page = await fetch(`${testUrl}/blog/test-fresh`);
+
+		return (await page.text()).match(/(?:First|New) Title/)?.[0];
+	};
+
+	const before = await readTitles();
+	writeFileSync(library, "@book{kept, title={New Title}}");
+	const after = await readTitles();
+
+	assert.deepEqual([before, after], ["First Title", "New Title"]);
+});
+
 test("the reference file refuses an edit that loses or breaks an entry", async () => {
-	await saveTestPost("test-citing", { body: "See \\cite{kept}." });
+	const { result: post } = await saveTestPost("test-citing");
+	writeFileSync(testFile("blogs/test-citing.bib"), "@book{kept, title={Kept}}");
+	await saveTestPost("test-citing", { body: "See \\cite{kept}." }, post);
 	const readLibrary = async () => {
-		const page = await fetch(`${testUrl}/references`);
+		const page = await fetch(`${testUrl}/references/test-citing`);
 		const [, revision] =
 			(await page.text()).match(/\\"revision\\",\\"([0-9a-f]{64})/) ?? [];
 
-		return { bibtex: readTestFile("blogs/references.bib"), revision };
+		return { bibtex: readTestFile("blogs/test-citing.bib"), revision };
 	};
 	const { bibtex, revision } = await readLibrary();
 	const save = async (text: string, from = revision) => {
 		const body = JSON.stringify({ bibtex: text, revision: from });
-		const { result } = await sendTestRequest("/api/library", "PUT", body);
+		const { result } = await sendTestRequest(
+			"/api/library/test-citing",
+			"PUT",
+			body,
+		);
 
 		return result.message;
 	};
@@ -363,10 +397,10 @@ test("the reference file refuses an edit that loses or breaks an entry", async (
 			"the file changed on disk, reload the page to see it",
 			'the entry "@book{broken, title={" has a mistake',
 			'two entries have the key "kept"',
-			'test-citing.mdx still cites "kept"',
+			'the post still cites "kept"',
 		],
 	);
-	assert.equal(readTestFile("blogs/references.bib"), bibtex);
+	assert.equal(readTestFile("blogs/test-citing.bib"), bibtex);
 });
 
 test("the reference page and the post page lead back to the editor", async () => {
@@ -534,7 +568,7 @@ test("another website cannot save a post, an image, a paper or a component", asy
 			JSON.stringify({ post: testPost(), saved: null }),
 		),
 		sendForeign("/images", "POST", form),
-		sendForeign("/api/papers", "POST", "10.1234/test"),
+		sendForeign("/api/papers/test-suggested", "POST", "10.1234/test"),
 		sendForeign("/api/components/testForeign", "POST", ""),
 	]);
 
@@ -548,7 +582,7 @@ test("another website cannot save a post, an image, a paper or a component", asy
 test("the editor suggests this site's posts, images and math commands", async () => {
 	writeFileSync(testFile("public/images/test-suggested.png"), "pixels");
 
-	const references = await sendTestRequest("/api/references", "GET");
+	const references = await sendTestRequest("/api/references/", "GET");
 	const syntax = await sendTestRequest("/api/syntax", "GET");
 
 	const { posts, images } = references.result;

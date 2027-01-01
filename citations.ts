@@ -5,7 +5,6 @@ import type { Node, PhrasingContent, Root } from "mdast";
 import { visit } from "unist-util-visit";
 import type { VFile } from "vfile";
 
-export const LIBRARY_PATH = "blogs/references.bib";
 const COMMAND_PATTERN = /\\(no)?cite$/;
 const MAX_AUTHORS = 3;
 const KINDS: Record<string, string> = {
@@ -73,17 +72,20 @@ export const parsePapers = (bibtex: string) =>
 		? []
 		: plugins.input.chain(bibtex, { generateGraph: false }).map(toPaper);
 
-let library = { bibtex: "", papers: [] as Paper[] };
+const libraries = new Map<string, { bibtex: string; papers: Paper[] }>();
 
-export function readPapers() {
-	const bibtex = existsSync(LIBRARY_PATH)
-		? readFileSync(LIBRARY_PATH, "utf8")
-		: "";
-	if (bibtex !== library.bibtex) {
-		library = { bibtex, papers: parsePapers(bibtex) };
-	}
+export const libraryOf = (postPath: string) =>
+	postPath.replace(/\.mdx$/, ".bib");
 
-	return library.papers;
+export function readPapers(postPath: string) {
+	const path = libraryOf(postPath);
+	const bibtex = existsSync(path) ? readFileSync(path, "utf8") : "";
+	const known = libraries.get(path);
+	if (known?.bibtex === bibtex) return known.papers;
+
+	const papers = parsePapers(bibtex);
+	libraries.set(path, { bibtex, papers });
+	return papers;
 }
 
 const text = (value: string): PhrasingContent => ({ type: "text", value });
@@ -133,7 +135,7 @@ export const remarkCitations = () => (tree: Root, file: VFile) => {
 
 		const papers = keys.value.split(",").map((part) => {
 			const key = part.trim();
-			const paper = readPapers().find((known) => known.key === key);
+			const paper = readPapers(file.path).find((known) => known.key === key);
 			if (!paper) file.fail(`There is no paper named "${key}".`, keys.position);
 
 			return paper;
