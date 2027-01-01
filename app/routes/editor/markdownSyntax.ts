@@ -1,5 +1,5 @@
 import { jsxLanguage } from "@codemirror/lang-javascript";
-import { StreamLanguage } from "@codemirror/language";
+import { foldNodeProp, StreamLanguage } from "@codemirror/language";
 import { stexMath } from "@codemirror/legacy-modes/mode/stex";
 import { parseMixed } from "@lezer/common";
 import type { MarkdownConfig } from "@lezer/markdown";
@@ -22,6 +22,7 @@ const hasOpenBracket = (code: string) =>
 
 export const mdxSyntax: MarkdownConfig = {
 	remove: ["IndentedCode"],
+	props: [foldNodeProp.add({ ModuleCode: () => null })],
 	wrap: parseMixed(({ name, from, to }) => {
 		const overlay = [{ from, to }];
 		if (name === "ModuleCode") return { parser: jsxLanguage.parser, overlay };

@@ -1,4 +1,4 @@
-import { EditorView } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 import { BAR_HEIGHT_PX } from "./editorTheme";
 
 export interface Place {
@@ -22,8 +22,7 @@ export function positionAfter(text: string, letters: number) {
 	return position;
 }
 
-export function placeIn(element: HTMLElement | null): Place {
-	const view = element && EditorView.findFromDOM(element);
+export function placeIn(view: EditorView | null): Place {
 	if (!view) return NO_PLACE;
 
 	const { state, contentDOM, hasFocus } = view;

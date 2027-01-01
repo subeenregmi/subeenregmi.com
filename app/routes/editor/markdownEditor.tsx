@@ -16,7 +16,7 @@ import {
 	insertNewlineContinueMarkupCommand,
 	markdown,
 } from "@codemirror/lang-markdown";
-import { indentUnit } from "@codemirror/language";
+import { foldGutter, foldKeymap, indentUnit } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import {
 	dropCursor,
@@ -46,6 +46,7 @@ import {
 	editorTheme,
 } from "./editorTheme";
 import { fetchJsonOrFail } from "./fetchJson";
+import { foldMark, foldModuleCode, moduleFolds } from "./folds";
 import { fetchSyntax } from "./hints";
 import { jsxOf } from "./jsx";
 import { noTagHelp, startTagHelp } from "./languageClient";
@@ -139,6 +140,7 @@ export default function MarkdownEditor({
 	useEffect(() => {
 		const codeMode = [
 			lineNumbers(),
+			foldGutter({ markerDOM: foldMark }),
 			codeFileTheme,
 			codeOnlyTheme,
 			linkHint,
@@ -149,7 +151,9 @@ export default function MarkdownEditor({
 			doc: initialText,
 			extensions: [
 				editingState,
-				isCodeOnly ? codeMode : livePreview(renderedBlocks, openReference),
+				isCodeOnly
+					? codeMode
+					: [moduleFolds, livePreview(renderedBlocks, openReference)],
 				editorTheme,
 				markdown({
 					codeLanguages: languages,
@@ -178,6 +182,7 @@ export default function MarkdownEditor({
 					...closeBracketsKeymap,
 					...completionKeymap,
 					...historyKeymap,
+					...foldKeymap,
 					{ key: "Enter", run: endMarkup },
 					{ key: "Enter", run: continueMarkup },
 					{ key: "Enter", run: insertNewlineKeepIndent },
@@ -214,6 +219,7 @@ export default function MarkdownEditor({
 		editor.current = view;
 		fetchSyntax().catch(() => {});
 		if (jsxOf(view.state) !== null) startTagHelp(view);
+		if (!isCodeOnly) foldModuleCode(view);
 
 		if (place.cursor !== null) {
 			const anchor = positionAfter(initialText, place.cursor);

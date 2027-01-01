@@ -17,3 +17,8 @@ export const blogs = Object.fromEntries(
 		return [uri, blogModule];
 	}),
 );
+
+export const newestBlogs = () =>
+	Object.entries(blogs).sort(
+		([, a], [, b]) => b.metadata.date.getTime() - a.metadata.date.getTime(),
+	);
