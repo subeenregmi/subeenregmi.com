@@ -38,6 +38,7 @@ export default function ComponentEditor({
 	const container = useRef<HTMLDivElement>(null);
 	const isUnsaved = useRef(false);
 	const [status, setStatus] = useState("");
+	const [saveProblem, setSaveProblem] = useState("");
 
 	const folder = folderOf(tag);
 	const path = `app/components/blog/${folder}/index.tsx`;
@@ -51,20 +52,22 @@ export default function ComponentEditor({
 		let saving = Promise.resolve();
 
 		const showProblem = ({ message }: Error) =>
-			setStatus(`not saved, ${message}`);
+			setSaveProblem(`not saved, ${message}`);
 
 		const save = (code: string) => {
 			saving = saving
 				.then(async () => {
-					if (code === saved.code) return;
+					if (code !== saved.code) {
+						const { revision } = await fetchJsonOrFail(url, {
+							method: "PUT",
+							body: JSON.stringify({ code, revision: saved.revision }),
+						});
+						saved = { code, revision };
+						setStatus("saved");
+					}
 
-					const { revision } = await fetchJsonOrFail(url, {
-						method: "PUT",
-						body: JSON.stringify({ code, revision: saved.revision }),
-					});
-					saved = { code, revision };
-					isUnsaved.current = false;
-					setStatus("saved");
+					isUnsaved.current = view?.state.doc.toString() !== saved.code;
+					setSaveProblem("");
 				})
 				.catch(showProblem);
 		};
@@ -141,8 +144,8 @@ export default function ComponentEditor({
 		>
 			<div className="flex items-baseline gap-x-4 border-b border-surface-2 px-4 py-2 font-code text-sm text-ink-muted">
 				<span className="grow shrink-0">{path}</span>
-				<output className="truncate" title={status}>
-					{status}
+				<output className="truncate" title={saveProblem || status}>
+					{saveProblem || status}
 				</output>
 				<button
 					type="button"
