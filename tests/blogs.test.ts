@@ -234,7 +234,7 @@ test("citations are numbered by first use and listed under a line", () => {
 		...list.matchAll(/<li [^>]*id="(reference-\d)"[^>]*>(.*?)<\/li>/gs),
 	].map(([, id, entry]) => [id, entry.replaceAll(/<[^>]*>/g, "")]);
 
-	assert.deepEqual(marks, ["[1]", "[1][2]"]);
+	assert.deepEqual(marks, ["[1]", "[1, 2]"]);
 	assert.match(html, /Second<cite>.* and both<cite>/);
 	assert.deepEqual(entries, [
 		["reference-1", "J. Doe, Doe Paper, PhD thesis, Bath, 1999."],
