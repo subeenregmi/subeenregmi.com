@@ -42,10 +42,10 @@ export const withNumbers = (source: string, cited: string[]) =>
 		if (numbers.includes(0)) return citation;
 
 		const links = numbers.map(
-			(number) => `<a href='#reference-${number}'>[${number}]</a>`,
+			(number) => `<a href='#reference-${number}'>${number}</a>`,
 		);
 
-		return `<cite>${links.join("")}</cite>`;
+		return `<cite>[${links.join(", ")}]</cite>`;
 	});
 
 export async function addPaper(

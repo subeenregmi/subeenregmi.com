@@ -101,22 +101,24 @@ const element = (
 		children,
 	}) as unknown as PhrasingContent;
 
+const withCommas = (parts: PhrasingContent[]) =>
+	parts.flatMap((part, index) => (index === 0 ? [part] : [text(", "), part]));
+
 function reference({ authors, title, kind, venue, year, url }: Paper) {
-	const name = url
-		? ({ type: "link", url, children: [text(title)] } as const)
+	const name: PhrasingContent = url
+		? { type: "link", url, children: [text(title)] }
 		: text(title);
 	const place = venue && element("em", [text(venue)]);
 
-	return [
+	const parts = [
 		authors && text(authors),
 		name,
 		kind && text(kind),
 		place,
 		year && text(String(year)),
-	]
-		.filter((part) => typeof part === "object")
-		.flatMap((part, index) => (index === 0 ? [part] : [text(", "), part]))
-		.concat(text("."));
+	].filter((part) => typeof part === "object");
+
+	return [...withCommas(parts), text(".")];
 }
 
 export const summaryOf = ({ authors, title, year }: Paper) =>
@@ -150,11 +152,11 @@ export const remarkCitations = () => (tree: Root, file: VFile) => {
 				type: "link",
 				url: `#reference-${number}`,
 				title: summaryOf(paper),
-				children: [text(`[${number}]`)],
+				children: [text(String(number))],
 			};
 		});
 		const isSilent = match[1] === "no";
-		const mark = element("cite", links);
+		const mark = element("cite", [text("["), ...withCommas(links), text("]")]);
 
 		const before = text(command.value.slice(0, match.index));
 		parent.children.splice(index, 2, before, isSilent ? text("") : mark);

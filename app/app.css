@@ -180,6 +180,7 @@ section[data-footnotes] {
 cite {
 	position: relative;
 	top: -0.5em;
+	color: var(--color-ink-muted);
 	font-size: 0.7em;
 	font-style: normal;
 	line-height: 0;
@@ -187,6 +188,9 @@ cite {
 }
 
 cite > a {
+	position: relative;
+	margin-inline: -0.25em;
+	padding-inline: 0.25em;
 	text-decoration: none;
 }
 
